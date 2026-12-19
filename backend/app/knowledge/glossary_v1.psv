@@ -1,0 +1,428 @@
+# HIN starter glossary (KNW-01). Synthetic project use only; clinical governance must review before real use.
+# version: 1.0.0
+# Format: type|term|abbreviations (;-separated)|synonyms and brand names (;-separated)
+# Types: medicine, abbreviation, condition, procedure, test, anatomy, symptom, finding
+medicine|paracetamol||acetaminophen;Panadol
+medicine|ibuprofen||Nurofen;Brufen
+medicine|aspirin|ASA|acetylsalicylic acid;Cartia;Astrix
+medicine|naproxen||Naprosyn
+medicine|diclofenac||Voltaren
+medicine|celecoxib||Celebrex
+medicine|meloxicam||Mobic
+medicine|codeine||Panadeine
+medicine|tramadol||Tramal
+medicine|tapentadol||Palexia
+medicine|oxycodone||Endone;OxyContin;Targin
+medicine|morphine||MS Contin;Ordine
+medicine|hydromorphone||Dilaudid
+medicine|fentanyl||Durogesic
+medicine|buprenorphine||Norspan;Suboxone
+medicine|methadone||Biodone
+medicine|naloxone||Narcan
+medicine|amoxicillin||Amoxil
+medicine|amoxicillin with clavulanic acid||Augmentin;co-amoxiclav
+medicine|flucloxacillin||Flucil
+medicine|cefalexin||cephalexin;Keflex
+medicine|ceftriaxone||Rocephin
+medicine|cefazolin||Kefzol
+medicine|doxycycline||Doryx
+medicine|azithromycin||Zithromax
+medicine|clarithromycin||Klacid
+medicine|trimethoprim||Alprim
+medicine|trimethoprim with sulfamethoxazole|TMP-SMX|co-trimoxazole;Bactrim
+medicine|nitrofurantoin||Macrodantin
+medicine|metronidazole||Flagyl
+medicine|ciprofloxacin||Ciproxin
+medicine|gentamicin||
+medicine|vancomycin||
+medicine|piperacillin with tazobactam||Tazocin;pip-taz
+medicine|benzylpenicillin||penicillin G
+medicine|phenoxymethylpenicillin||penicillin V
+medicine|oseltamivir||Tamiflu
+medicine|aciclovir||acyclovir;Zovirax
+medicine|valaciclovir||Valtrex
+medicine|fluconazole||Diflucan
+medicine|nystatin||Nilstat
+medicine|metformin||Diabex;Diaformin
+medicine|gliclazide||Diamicron
+medicine|glipizide||Minidiab
+medicine|sitagliptin||Januvia
+medicine|linagliptin||Trajenta
+medicine|empagliflozin||Jardiance
+medicine|dapagliflozin||Forxiga
+medicine|semaglutide||Ozempic;Wegovy
+medicine|dulaglutide||Trulicity
+medicine|insulin glargine||Lantus;Optisulin;Toujeo
+medicine|insulin aspart||NovoRapid
+medicine|insulin lispro||Humalog
+medicine|insulin detemir||Levemir
+medicine|atorvastatin||Lipitor
+medicine|rosuvastatin||Crestor
+medicine|simvastatin||Zocor
+medicine|pravastatin||Pravachol
+medicine|ezetimibe||Ezetrol
+medicine|perindopril||Coversyl
+medicine|ramipril||Tritace
+medicine|lisinopril||Zestril
+medicine|enalapril||Renitec
+medicine|candesartan||Atacand
+medicine|irbesartan||Avapro
+medicine|telmisartan||Micardis
+medicine|valsartan||Diovan
+medicine|sacubitril with valsartan||Entresto
+medicine|amlodipine||Norvasc
+medicine|lercanidipine||Zanidip
+medicine|diltiazem||Cardizem
+medicine|verapamil||Isoptin
+medicine|metoprolol||Betaloc;Toprol
+medicine|bisoprolol||Bicor
+medicine|carvedilol||Dilatrend
+medicine|atenolol||Tenormin
+medicine|propranolol||Inderal
+medicine|sotalol||Sotacor
+medicine|furosemide||frusemide;Lasix
+medicine|hydrochlorothiazide|HCT|
+medicine|indapamide||Natrilix
+medicine|spironolactone||Aldactone
+medicine|eplerenone||Inspra
+medicine|digoxin||Lanoxin
+medicine|amiodarone||Cordarone
+medicine|glyceryl trinitrate|GTN|nitroglycerin;Anginine
+medicine|isosorbide mononitrate||Imdur
+medicine|warfarin||Coumadin;Marevan
+medicine|apixaban||Eliquis
+medicine|rivaroxaban||Xarelto
+medicine|dabigatran||Pradaxa
+medicine|enoxaparin||Clexane
+medicine|heparin||
+medicine|clopidogrel||Plavix
+medicine|ticagrelor||Brilinta
+medicine|prasugrel||Effient
+medicine|salbutamol||Ventolin;albuterol
+medicine|terbutaline||Bricanyl
+medicine|ipratropium||Atrovent
+medicine|tiotropium||Spiriva
+medicine|budesonide with formoterol||Symbicort
+medicine|fluticasone with salmeterol||Seretide
+medicine|fluticasone furoate with vilanterol||Breo
+medicine|montelukast||Singulair
+medicine|prednisolone||Panafcortelone;Redipred
+medicine|prednisone||Sone;Panafcort
+medicine|dexamethasone||
+medicine|hydrocortisone||
+medicine|methylprednisolone||Solu-Medrol
+medicine|omeprazole||Losec
+medicine|esomeprazole||Nexium
+medicine|pantoprazole||Somac
+medicine|rabeprazole||Pariet
+medicine|famotidine||Pepcid
+medicine|ondansetron||Zofran
+medicine|metoclopramide||Maxolon
+medicine|prochlorperazine||Stemetil
+medicine|domperidone||Motilium
+medicine|loperamide||Imodium
+medicine|lactulose||Duphalac
+medicine|macrogol||Movicol;OsmoLax
+medicine|docusate with senna||Coloxyl with Senna
+medicine|sertraline||Zoloft
+medicine|escitalopram||Lexapro
+medicine|citalopram||Cipramil
+medicine|fluoxetine||Prozac;Lovan
+medicine|paroxetine||Aropax
+medicine|venlafaxine||Efexor
+medicine|desvenlafaxine||Pristiq
+medicine|duloxetine||Cymbalta
+medicine|mirtazapine||Avanza
+medicine|amitriptyline||Endep
+medicine|quetiapine||Seroquel
+medicine|olanzapine||Zyprexa
+medicine|risperidone||Risperdal
+medicine|aripiprazole||Abilify
+medicine|haloperidol||Serenace
+medicine|lithium||Lithicarb
+medicine|diazepam||Valium
+medicine|lorazepam||Ativan
+medicine|oxazepam||Serepax
+medicine|temazepam||Normison
+medicine|alprazolam||Xanax
+medicine|clonazepam||Rivotril
+medicine|zolpidem||Stilnox
+medicine|melatonin||Circadin
+medicine|levetiracetam||Keppra
+medicine|sodium valproate||Epilim
+medicine|carbamazepine||Tegretol
+medicine|lamotrigine||Lamictal
+medicine|phenytoin||Dilantin
+medicine|gabapentin||Neurontin
+medicine|pregabalin||Lyrica
+medicine|levodopa with carbidopa||Sinemet;Kinson
+medicine|donepezil||Aricept
+medicine|levothyroxine||thyroxine;Eutroxsig;Oroxine
+medicine|carbimazole||Neo-Mercazole
+medicine|alendronate||Fosamax
+medicine|denosumab||Prolia
+medicine|colecalciferol||vitamin D;Ostelin
+medicine|calcium carbonate||Caltrate
+medicine|ferrous sulfate||Ferro-Gradumet
+medicine|ferric carboxymaltose||Ferinject
+medicine|folic acid||folate
+medicine|cyanocobalamin||vitamin B12
+medicine|thiamine||vitamin B1
+medicine|potassium chloride|KCl|Slow-K;Span-K
+medicine|magnesium||
+medicine|allopurinol||Zyloprim;Progout
+medicine|colchicine||Colgout
+medicine|febuxostat||Adenuric
+medicine|methotrexate||
+medicine|hydroxychloroquine||Plaquenil
+medicine|adalimumab||Humira
+medicine|tamsulosin||Flomaxtra
+medicine|finasteride||Proscar
+medicine|oxybutynin||Ditropan
+medicine|cetirizine||Zyrtec
+medicine|loratadine||Claratyne
+medicine|fexofenadine||Telfast
+medicine|promethazine||Phenergan
+medicine|adrenaline||epinephrine;EpiPen
+medicine|cisplatin||
+medicine|carboplatin||
+medicine|paclitaxel||Taxol
+medicine|doxorubicin||
+medicine|cyclophosphamide||
+medicine|tamoxifen||Nolvadex
+medicine|letrozole||Femara
+medicine|anastrozole||Arimidex
+medicine|pembrolizumab||Keytruda
+medicine|nivolumab||Opdivo
+medicine|trastuzumab||Herceptin
+medicine|filgrastim||G-CSF
+medicine|iodinated contrast||contrast medium
+medicine|gadolinium contrast||gadolinium
+abbreviation|BP||blood pressure
+abbreviation|HR||heart rate
+abbreviation|RR||respiratory rate
+abbreviation|SpO2|sats|oxygen saturation
+abbreviation|GCS||Glasgow Coma Scale
+abbreviation|BGL||blood glucose level
+abbreviation|BMI||body mass index
+abbreviation|NBM||nil by mouth
+abbreviation|PRN||as needed
+abbreviation|BD||twice daily
+abbreviation|TDS||three times daily
+abbreviation|QID||four times daily
+abbreviation|mane||in the morning
+abbreviation|nocte||at night
+abbreviation|stat||immediately
+abbreviation|PO||by mouth
+abbreviation|IV||intravenous
+abbreviation|IM||intramuscular
+abbreviation|SC||subcutaneous
+abbreviation|SL||sublingual
+abbreviation|NG||nasogastric
+abbreviation|IDC||indwelling catheter
+abbreviation|PICC||peripherally inserted central catheter
+abbreviation|CVC||central venous catheter
+abbreviation|ICU||intensive care unit
+abbreviation|ED||emergency department
+abbreviation|GP||general practitioner
+abbreviation|MDT||multidisciplinary team
+abbreviation|ISBAR||identify, situation, background, assessment, recommendation
+abbreviation|NFR||not for resuscitation
+abbreviation|ACP||advance care plan
+abbreviation|SOB||shortness of breath
+abbreviation|SOBOE||shortness of breath on exertion
+abbreviation|NAD||no abnormality detected
+abbreviation|Hx||history
+abbreviation|Dx||diagnosis
+abbreviation|Rx||treatment;prescription
+abbreviation|Ix||investigations
+abbreviation|Mx||management
+abbreviation|c/o||complains of
+abbreviation|O/E||on examination
+abbreviation|PMHx||past medical history
+abbreviation|NKDA||no known drug allergies
+abbreviation|ADR||adverse drug reaction
+abbreviation|LOC||loss of consciousness
+abbreviation|ROM||range of motion
+abbreviation|WBAT||weight bearing as tolerated
+abbreviation|ADLs||activities of daily living
+abbreviation|FBC||full blood count
+abbreviation|UEC||urea, electrolytes and creatinine
+abbreviation|EUC||electrolytes, urea and creatinine
+abbreviation|LFTs||liver function tests
+abbreviation|CRP||C-reactive protein
+abbreviation|ESR||erythrocyte sedimentation rate
+abbreviation|HbA1c||glycated haemoglobin
+abbreviation|eGFR||estimated glomerular filtration rate
+abbreviation|INR||international normalised ratio
+abbreviation|APTT||activated partial thromboplastin time
+abbreviation|TSH||thyroid stimulating hormone
+abbreviation|BNP||B-type natriuretic peptide
+abbreviation|ABG||arterial blood gas
+abbreviation|VBG||venous blood gas
+abbreviation|MSU||midstream urine
+abbreviation|ECG||electrocardiogram;EKG
+abbreviation|CXR||chest X-ray
+abbreviation|CT||computed tomography
+abbreviation|CTPA||CT pulmonary angiogram
+abbreviation|MRI||magnetic resonance imaging
+abbreviation|PET||positron emission tomography
+abbreviation|US||ultrasound
+abbreviation|TTE||transthoracic echocardiogram
+abbreviation|TOE||transoesophageal echocardiogram
+abbreviation|DEXA||bone density scan
+abbreviation|AF||atrial fibrillation
+abbreviation|MI||myocardial infarction;heart attack
+abbreviation|STEMI||ST-elevation myocardial infarction
+abbreviation|NSTEMI||non-ST-elevation myocardial infarction
+abbreviation|ACS||acute coronary syndrome
+abbreviation|CCF||congestive cardiac failure
+abbreviation|HFrEF||heart failure with reduced ejection fraction
+abbreviation|LVEF|EF|left ventricular ejection fraction
+abbreviation|HTN||hypertension
+abbreviation|T2DM||type 2 diabetes mellitus
+abbreviation|T1DM||type 1 diabetes mellitus
+abbreviation|DKA||diabetic ketoacidosis
+abbreviation|COPD||chronic obstructive pulmonary disease
+abbreviation|CAP||community-acquired pneumonia
+abbreviation|UTI||urinary tract infection
+abbreviation|CKD||chronic kidney disease
+abbreviation|AKI||acute kidney injury
+abbreviation|DVT||deep vein thrombosis
+abbreviation|PE||pulmonary embolism
+abbreviation|VTE||venous thromboembolism
+abbreviation|CVA||cerebrovascular accident;stroke
+abbreviation|TIA||transient ischaemic attack
+abbreviation|GORD||gastro-oesophageal reflux disease
+abbreviation|IBD||inflammatory bowel disease
+abbreviation|OSA||obstructive sleep apnoea
+abbreviation|BPH||benign prostatic hyperplasia
+abbreviation|OA||osteoarthritis
+abbreviation|RA||rheumatoid arthritis
+abbreviation|URTI||upper respiratory tract infection
+abbreviation|GI||gastrointestinal
+abbreviation|NSAID||non-steroidal anti-inflammatory drug
+abbreviation|ACEi||ACE inhibitor
+abbreviation|ARB||angiotensin receptor blocker
+abbreviation|PPI||proton pump inhibitor
+abbreviation|SSRI||selective serotonin reuptake inhibitor
+abbreviation|DOAC||direct oral anticoagulant
+abbreviation|LMWH||low molecular weight heparin
+abbreviation|PCA||patient-controlled analgesia
+abbreviation|TNM||tumour, node, metastasis staging
+abbreviation|ECOG||Eastern Cooperative Oncology Group performance status
+abbreviation|Gy||gray
+abbreviation|PBS||Pharmaceutical Benefits Scheme
+abbreviation|MBS||Medicare Benefits Schedule
+condition|hypertension||high blood pressure
+condition|hypotension||low blood pressure
+condition|type 2 diabetes||diabetes mellitus type 2
+condition|hypoglycaemia||hypo;low blood sugar
+condition|hyperglycaemia||high blood sugar
+condition|hyperlipidaemia||high cholesterol;dyslipidaemia
+condition|angina||chest pain on exertion
+condition|atrial fibrillation||
+condition|heart failure||cardiac failure
+condition|aortic stenosis||
+condition|asthma||
+condition|pneumonia||
+condition|bronchiectasis||
+condition|sepsis||
+condition|cellulitis||
+condition|gastroenteritis||
+condition|diverticulitis||
+condition|pancreatitis||
+condition|cholecystitis||
+condition|appendicitis||
+condition|anaemia||anemia
+condition|hypothyroidism||underactive thyroid
+condition|hyperthyroidism||overactive thyroid
+condition|osteoporosis||
+condition|gout||
+condition|depression||
+condition|anxiety||
+condition|delirium||acute confusion
+condition|dementia||
+condition|Parkinson's disease||
+condition|epilepsy||seizure disorder
+condition|migraine||
+condition|hyponatraemia||low sodium
+condition|hyperkalaemia||high potassium
+condition|hypokalaemia||low potassium
+condition|neutropenia||
+condition|febrile neutropenia||
+condition|breast cancer||carcinoma of the breast
+condition|lung cancer||
+condition|prostate cancer||
+condition|colorectal cancer||bowel cancer
+condition|melanoma||
+condition|lymphoma||
+condition|metastatic disease|mets|metastases
+condition|pressure injury||pressure sore;pressure ulcer
+condition|falls risk||
+procedure|percutaneous coronary intervention|PCI|stent;angioplasty
+procedure|coronary angiogram||cardiac catheterisation
+procedure|coronary artery bypass graft|CABG|bypass surgery
+procedure|cardioversion||
+procedure|colonoscopy||
+procedure|gastroscopy||endoscopy
+procedure|biopsy||
+procedure|lumbar puncture|LP|spinal tap
+procedure|cannulation||IV line
+procedure|venepuncture||blood draw
+procedure|radiotherapy||radiation therapy;RT
+procedure|chemotherapy||chemo
+procedure|immunotherapy||
+procedure|wound dressing||
+procedure|physiotherapy||physio
+test|troponin||trop
+test|D-dimer||
+test|lactate||
+test|creatinine||
+test|potassium||K
+test|sodium||Na
+test|haemoglobin|Hb|hemoglobin
+test|white cell count|WCC|white blood cells
+test|platelets||plt
+test|lipase||
+test|urinalysis||urine dipstick
+test|blood culture||
+test|spirometry||lung function test
+test|Holter monitor||24-hour ECG
+test|mammogram||
+test|PSA||prostate specific antigen
+anatomy|left ventricle||
+anatomy|right ventricle||
+anatomy|coronary arteries||
+anatomy|left anterior descending artery|LAD|
+anatomy|abdomen||
+anatomy|thorax||chest
+anatomy|lumbar spine||lower back
+anatomy|cervical spine||neck
+symptom|chest pain||
+symptom|dyspnoea||shortness of breath;breathlessness
+symptom|orthopnoea||
+symptom|palpitations||
+symptom|syncope||fainting;blackout
+symptom|dizziness||
+symptom|nausea||
+symptom|vomiting||
+symptom|diarrhoea||diarrhea
+symptom|constipation||
+symptom|haematuria||blood in urine
+symptom|haemoptysis||coughing blood
+symptom|oedema||swelling;edema
+symptom|fever||pyrexia
+symptom|fatigue||tiredness
+symptom|weight loss||
+symptom|headache||
+symptom|rash||
+finding|tachycardia||fast heart rate
+finding|bradycardia||slow heart rate
+finding|crackles||crepitations;creps
+finding|wheeze||
+finding|murmur||
+finding|ST elevation||
+finding|ejection fraction||
+finding|allergy||allergic reaction
+finding|anaphylaxis||

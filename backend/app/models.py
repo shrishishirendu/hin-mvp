@@ -1,9 +1,9 @@
-"""Data model for Sprint 1: users, recording sessions, participants, consent, audio and audit."""
+"""Data model: users, recording sessions, participants, consent, audio, transcripts, glossary and audit."""
 import enum
 import uuid
 from datetime import datetime, timezone
 
-from sqlalchemy import JSON, DateTime, Enum, ForeignKey, Integer, String, Text, UniqueConstraint
+from sqlalchemy import JSON, DateTime, Enum, Float, ForeignKey, Integer, String, Text, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from .db import Base
@@ -31,12 +31,14 @@ class SessionStatus(str, enum.Enum):
     processing = "processing"
     ready_for_review = "ready_for_review"
     approved = "approved"
+    withdrawn = "withdrawn"  # consent withdrawn after recording; audio and everything made from it deleted (REC-05)
 
 
 class ConsentStatus(str, enum.Enum):
     pending = "pending"
     given = "given"
     declined = "declined"
+    withdrawn = "withdrawn"
 
 
 class User(Base):
@@ -56,7 +58,7 @@ class RecordingSession(Base):
     department: Mapped[str] = mapped_column(String(80))
     interaction_type: Mapped[str] = mapped_column(String(80))
     encounter_reference: Mapped[str] = mapped_column(String(120))
-    status: Mapped[SessionStatus] = mapped_column(Enum(SessionStatus, native_enum=False), default=SessionStatus.awaiting_consent)
+    status: Mapped[SessionStatus] = mapped_column(Enum(SessionStatus, native_enum=False, length=32), default=SessionStatus.awaiting_consent)
     created_by_id: Mapped[str] = mapped_column(ForeignKey("users.id"))
     reviewer_id: Mapped[str | None] = mapped_column(ForeignKey("users.id"), nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
@@ -83,7 +85,7 @@ class Participant(Base):
     position: Mapped[int] = mapped_column(Integer)
     display_name: Mapped[str] = mapped_column(String(200))
     role: Mapped[str] = mapped_column(String(60))
-    consent_status: Mapped[ConsentStatus] = mapped_column(Enum(ConsentStatus, native_enum=False), default=ConsentStatus.pending)
+    consent_status: Mapped[ConsentStatus] = mapped_column(Enum(ConsentStatus, native_enum=False, length=32), default=ConsentStatus.pending)
     consent_captured_by_id: Mapped[str | None] = mapped_column(ForeignKey("users.id"), nullable=True)
     consent_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     consent_method: Mapped[str | None] = mapped_column(String(40), nullable=True)
@@ -131,3 +133,62 @@ class AuditEvent(Base):
     object_id: Mapped[str | None] = mapped_column(String(64), nullable=True)
     source_ip: Mapped[str | None] = mapped_column(String(64), nullable=True)
     detail: Mapped[dict | None] = mapped_column(JSON, nullable=True)
+
+
+class JobStatus(str, enum.Enum):
+    queued = "queued"
+    running = "running"
+    done = "done"
+    failed = "failed"
+
+
+class TranscriptionJob(Base):
+    """One run of speech to text over a session's audio. The worker claims queued jobs."""
+    __tablename__ = "transcription_jobs"
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    session_id: Mapped[str] = mapped_column(ForeignKey("recording_sessions.id", ondelete="CASCADE"), index=True)
+    status: Mapped[JobStatus] = mapped_column(Enum(JobStatus, native_enum=False, length=32), default=JobStatus.queued, index=True)
+    engine: Mapped[str | None] = mapped_column(String(80), nullable=True)
+    error: Mapped[str | None] = mapped_column(Text, nullable=True)
+    audio_seconds: Mapped[float | None] = mapped_column(Float, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    started_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+
+class Transcript(Base):
+    """A version of a session's transcript (TRN-04). Version 1 is the engine's output and is never changed;
+    each correction adds a new version. segments is a list of
+    {id, start, end, speaker, text, unclear, edited, words: [{text, start, end, p}]}."""
+    __tablename__ = "transcripts"
+    __table_args__ = (UniqueConstraint("session_id", "version"),)
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    session_id: Mapped[str] = mapped_column(ForeignKey("recording_sessions.id", ondelete="CASCADE"), index=True)
+    version: Mapped[int] = mapped_column(Integer)
+    source: Mapped[str] = mapped_column(String(20))  # "asr" or "edit"
+    engine: Mapped[str | None] = mapped_column(String(80), nullable=True)
+    glossary_version: Mapped[str] = mapped_column(String(40))
+    segments: Mapped[list] = mapped_column(JSON)
+    created_by_id: Mapped[str | None] = mapped_column(ForeignKey("users.id"), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    note: Mapped[str | None] = mapped_column(String(500), nullable=True)
+
+
+class SpeakerAssignment(Base):
+    """Which session participant a diarised speaker label is (SPK-01). Set by a clinician, never inferred from voice."""
+    __tablename__ = "speaker_assignments"
+    session_id: Mapped[str] = mapped_column(ForeignKey("recording_sessions.id", ondelete="CASCADE"), primary_key=True)
+    speaker: Mapped[str] = mapped_column(String(10), primary_key=True)
+    participant_id: Mapped[str] = mapped_column(ForeignKey("participants.id", ondelete="CASCADE"))
+
+
+class GlossaryEntry(Base):
+    """Entries an admin adds on top of the versioned glossary file (KNW-01)."""
+    __tablename__ = "glossary_entries"
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    term: Mapped[str] = mapped_column(String(200), unique=True)
+    type: Mapped[str] = mapped_column(String(30))
+    abbreviations: Mapped[list] = mapped_column(JSON, default=list)
+    synonyms: Mapped[list] = mapped_column(JSON, default=list)
+    created_by_id: Mapped[str | None] = mapped_column(ForeignKey("users.id"), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)

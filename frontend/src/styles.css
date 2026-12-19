@@ -73,3 +73,23 @@ audio { width: 100%; max-width: 520px; }
 .login .card { width: 360px; display: flex; flex-direction: column; gap: 12px; }
 .center { display: grid; place-items: center; min-height: 60vh; }
 .filters input, .filters select { min-width: 160px; }
+.s-withdrawn { background: #f3e8e6; color: #7d3a2f; } .c-withdrawn { color: var(--danger); }
+.confirm { border: 1px solid #f1b5ae; background: #fff6f5; border-radius: 8px; padding: 10px 14px; margin-top: 10px; }
+.working { display: flex; gap: 14px; align-items: center; }
+.spinner { width: 22px; height: 22px; border-radius: 50%; border: 3px solid #d7e3e8; border-top-color: var(--brand); animation: spin .9s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+.transcript .speakers { display: flex; flex-wrap: wrap; gap: 10px 18px; align-items: center; padding: 10px 0 12px; border-bottom: 1px solid var(--line); }
+.transcript .speakers .hint { flex-basis: 100%; }
+.spk { font-weight: 600; font-size: 12px; padding: 1px 8px; border-radius: 99px; background: #e8eef1; color: #33444f; white-space: nowrap; }
+.spk-1 { background: #d9f2ec; color: #0b5e4f; } .spk-2 { background: #efe5fd; color: #5b2ba0; }
+.spk-3 { background: #fdeccf; color: #7a4a05; } .spk-4 { background: #e3ecfd; color: #1d4ea3; }
+.segments { list-style: none; margin: 0; padding: 0; }
+.seg { display: grid; grid-template-columns: 74px 1fr auto; gap: 10px; padding: 10px 6px; border-bottom: 1px solid #eef2f4; align-items: start; transition: background 150ms; }
+.seg.playing { background: #eef9f7; box-shadow: inset 3px 0 0 var(--brand); }
+.seg .ts { padding: 2px 6px; font-size: 12px; font-variant-numeric: tabular-nums; color: var(--muted); }
+.seg .who { display: flex; gap: 6px; align-items: center; margin-bottom: 3px; }
+.seg .text { margin: 0; line-height: 1.55; cursor: pointer; }
+.seg .low { background: #fff1c2; border-bottom: 2px solid #e3b505; border-radius: 2px; }
+.seg.unclear .text em { color: #9b1c13; background: #fde2e1; padding: 0 6px; border-radius: 4px; font-style: normal; }
+.seg textarea { width: 100%; font: inherit; padding: 8px; border: 1px solid var(--line); border-radius: 6px; box-sizing: border-box; }
+.flagcount { font-weight: 600; } .flagcount.has { color: #7a4a05; }

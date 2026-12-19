@@ -8,6 +8,7 @@ import NewSession from "./pages/NewSession";
 import SessionDetail from "./pages/SessionDetail";
 import AuditLog from "./pages/AuditLog";
 import Users from "./pages/Users";
+import Glossary from "./pages/Glossary";
 import "./styles.css";
 
 function Shell() {
@@ -23,6 +24,7 @@ function Shell() {
           {user.role !== "admin" && <NavLink to="/sessions">Sessions</NavLink>}
           {user.role === "admin" && <NavLink to="/audit">Audit log</NavLink>}
           {user.role === "admin" && <NavLink to="/users">Users</NavLink>}
+          <NavLink to="/glossary">Glossary</NavLink>
         </nav>
         <div className="who">
           <span>{user.full_name}</span><span className="pill">{user.role}</span>
@@ -41,6 +43,7 @@ function Shell() {
             <Route path="/audit" element={<AuditLog />} />
             <Route path="/users" element={<Users />} />
           </>}
+          <Route path="/glossary" element={<Glossary />} />
           <Route path="*" element={<Navigate to={home} replace />} />
         </Routes>
       </main>

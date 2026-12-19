@@ -28,6 +28,14 @@ class Settings:
     bootstrap_admin_password: str | None = field(default_factory=lambda: os.getenv("HIN_BOOTSTRAP_ADMIN_PASSWORD"))
     environment: str = field(default_factory=lambda: os.getenv("HIN_ENVIRONMENT", "local"))
     seed_demo_users: bool = field(default_factory=lambda: os.getenv("HIN_SEED_DEMO_USERS", "1") == "1")
+    # Speech to text (TRN-01..03). "whisper" runs faster-whisper locally on CPU; "fake" is for tests only.
+    asr_engine: str = field(default_factory=lambda: os.getenv("HIN_ASR_ENGINE", "whisper"))
+    whisper_model: str = field(default_factory=lambda: os.getenv("HIN_WHISPER_MODEL", "base.en"))
+    whisper_model_dir: str | None = field(default_factory=lambda: os.getenv("HIN_WHISPER_MODEL_DIR"))
+    # Words the engine is less sure of than this are highlighted for review (TRN-02).
+    low_confidence: float = field(default_factory=lambda: float(os.getenv("HIN_LOW_CONFIDENCE", "0.6")))
+    # Background transcription worker; tests run jobs directly instead.
+    run_worker: bool = field(default_factory=lambda: os.getenv("HIN_RUN_WORKER", "1") == "1")
 
 
 settings = Settings()

@@ -8,6 +8,7 @@ from sqlalchemy.orm import sessionmaker
 from app import db as db_module
 from app.db import get_db, make_engine
 from app.main import create_app, init_db, DEMO_PASSWORD
+from app.asr.engines import FakeEngine, set_engine
 from app.storage import AudioStore, set_store
 
 
@@ -25,6 +26,13 @@ def engine(tmp_path):
     init_db(bind=eng, seed=True)
     yield eng
     eng.dispose()
+
+
+@pytest.fixture(autouse=True)
+def fake_speech_engine():
+    set_engine(FakeEngine())
+    yield
+    set_engine(None)
 
 
 @pytest.fixture()

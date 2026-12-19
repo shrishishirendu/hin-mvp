@@ -1,11 +1,14 @@
 from fastapi import APIRouter, Depends, HTTPException, Request, status
-from sqlalchemy import select
+from pydantic import BaseModel
+from sqlalchemy import delete, func, select
 from sqlalchemy.orm import Session
 
 from .. import audit
 from ..access import get_session_for, require_clinician_owner_or_member, visible_sessions_query
 from ..db import get_db
-from ..models import (ConsentStatus, Participant, RecordingSession, Role, SessionMember, SessionStatus, User, utcnow)
+from ..models import (ConsentStatus, Participant, RecordingSession, Role, SessionMember, SessionStatus, SpeakerAssignment,
+                      Transcript, TranscriptionJob, User, utcnow)
+from ..storage import get_store
 from ..schemas import ConsentIn, SessionCreate, SessionListItem, SessionOut
 from ..security import current_user, require_roles
 from ..vocab import CONSENT_METHODS, DEPARTMENTS, INTERACTION_TYPES, PARTICIPANT_ROLES
@@ -93,6 +96,48 @@ def set_consent(session_id: str, participant_id: str, body: ConsentIn, request: 
     else:
         s.status = SessionStatus.awaiting_consent
     audit.record(db, request, user, "edit", "consent", p.id, {"session_id": s.id, "status": body.status.value, "method": body.method})
+    db.commit()
+    db.refresh(s)
+    return s
+
+
+class WithdrawIn(BaseModel):
+    participant_id: str
+    method: str
+
+
+AFTER_RECORDING = {SessionStatus.recording, SessionStatus.processing, SessionStatus.ready_for_review}
+
+
+@router.post("/sessions/{session_id}/withdraw-consent", response_model=SessionOut)
+def withdraw_consent(session_id: str, body: WithdrawIn, request: Request, db: Session = Depends(get_db), user: User = Depends(current_user)):
+    """REC-05: a participant withdraws after recording. The audio and everything made from it are deleted;
+    the audit log keeps who, when and what kind of thing was removed, never the content."""
+    s = get_session_for(db, user, session_id)
+    require_clinician_owner_or_member(user)
+    if body.method not in CONSENT_METHODS:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, f"method must be one of {CONSENT_METHODS}")
+    if s.status == SessionStatus.approved:
+        raise HTTPException(status.HTTP_409_CONFLICT, "Approved records follow the retention policy; refer this withdrawal to the privacy officer")
+    if s.status not in AFTER_RECORDING:
+        raise HTTPException(status.HTTP_409_CONFLICT, "Nothing has been recorded yet; record a decline instead")
+    p = next((p for p in s.participants if p.id == body.participant_id), None)
+    if p is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Participant not found")
+
+    removed = {"transcript_versions": db.scalar(select(func.count()).select_from(Transcript).where(Transcript.session_id == s.id)) or 0,
+               "audio": 0, "audio_bytes": 0}
+    if s.audio is not None:
+        get_store().delete(s.audio.id)
+        removed.update(audio=1, audio_bytes=s.audio.total_bytes or 0)
+        audit.record(db, request, user, "delete", "audio", s.audio.id, {"session_id": s.id, "reason": "consent withdrawn"})
+        db.delete(s.audio)
+    for model in (Transcript, SpeakerAssignment, TranscriptionJob):
+        db.execute(delete(model).where(model.session_id == s.id))
+    p.consent_status, p.consent_method = ConsentStatus.withdrawn, body.method
+    p.consent_captured_by_id, p.consent_at = user.id, utcnow()
+    s.status = SessionStatus.withdrawn
+    audit.record(db, request, user, "withdraw", "consent", p.id, {"session_id": s.id, "method": body.method, "removed": removed})
     db.commit()
     db.refresh(s)
     return s

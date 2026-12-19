@@ -6,7 +6,7 @@ from sqlalchemy.orm import Session
 
 from .models import AuditEvent, User
 
-ACTIONS = {"login", "create", "view", "play", "edit", "approve", "export", "delete"}
+ACTIONS = {"login", "create", "view", "play", "edit", "approve", "export", "delete", "withdraw"}
 
 
 def record(db: Session, request: Request | None, user: User | None, action: str, object_type: str,
@@ -51,3 +51,12 @@ def install_append_only_guards(engine: Engine) -> None:
                     CREATE TRIGGER IF NOT EXISTS audit_events_no_{op.lower()} BEFORE {op} ON audit_events
                     BEGIN SELECT RAISE(ABORT, 'audit_events is append-only'); END
                 """))
+
+
+def widen_status_columns(engine: Engine) -> None:
+    """Sprint 1 databases stored statuses in short VARCHARs; new values (withdrawn) need room. Safe to run every start."""
+    if engine.dialect.name != "postgresql":
+        return  # SQLite does not enforce VARCHAR length
+    with engine.begin() as conn:
+        for table, column in (("recording_sessions", "status"), ("participants", "consent_status")):
+            conn.execute(text(f"ALTER TABLE {table} ALTER COLUMN {column} TYPE VARCHAR(32)"))

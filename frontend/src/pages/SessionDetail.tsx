@@ -1,9 +1,10 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { api, STATUS_LABELS, type Session, type Vocab } from "../api";
 import { useAuth } from "../auth";
 import Recorder from "../components/Recorder";
 import Uploader from "../components/Uploader";
+import Transcript from "../components/Transcript";
 
 export default function SessionDetail() {
   const { id = "" } = useParams();
@@ -14,6 +15,10 @@ export default function SessionDetail() {
   const [mode, setMode] = useState<"record" | "upload">("record");
   const [audioUrl, setAudioUrl] = useState<string | null>(null);
   const [error, setError] = useState("");
+  const [currentTime, setCurrentTime] = useState(0);
+  const [withdrawing, setWithdrawing] = useState<string | null>(null);
+  const audioEl = useRef<HTMLAudioElement | null>(null);
+  const pendingSeek = useRef<number | null>(null);
 
   const load = useCallback(() => api<Session>(`/api/sessions/${id}`).then(setS).catch((e) => setError(e.message)), [id]);
   useEffect(() => { load(); api<Vocab>("/api/vocab").then((v) => setMethods(v.consent_methods)); }, [load]);
@@ -28,12 +33,31 @@ export default function SessionDetail() {
     try { setAudioUrl(URL.createObjectURL(await api<Blob>(`/api/sessions/${id}/audio`))); }
     catch (e) { setError((e as Error).message); }
   };
+  const seek = useCallback((t: number) => {
+    const el = audioEl.current;
+    if (el && audioUrl) { el.currentTime = t; void el.play(); return; }
+    pendingSeek.current = t;
+    if (!audioUrl) void loadAudio();
+  }, [audioUrl]); // eslint-disable-line react-hooks/exhaustive-deps
+  const onAudioReady = () => {
+    const el = audioEl.current;
+    if (el && pendingSeek.current !== null) { el.currentTime = pendingSeek.current; pendingSeek.current = null; void el.play(); }
+  };
+  const withdraw = async (pid: string) => {
+    setError("");
+    try {
+      setS(await api<Session>(`/api/sessions/${id}/withdraw-consent`, { method: "POST", json: { participant_id: pid, method } }));
+      setWithdrawing(null); setAudioUrl(null);
+    } catch (e) { setError((e as Error).message); }
+  };
 
   if (error && !s) return <p className="error">{error}</p>;
   if (!s) return <p className="muted">Loading…</p>;
   const isClinician = user?.role === "clinician";
   const consentOpen = isClinician && (s.status === "awaiting_consent" || s.status === "ready_to_record");
   const canCapture = isClinician && (s.status === "ready_to_record" || s.status === "recording");
+  const canWithdraw = isClinician && ["recording", "processing", "ready_for_review"].includes(s.status);
+  const hasTranscriptStage = ["processing", "ready_for_review", "approved"].includes(s.status);
 
   return (
     <section>
@@ -52,7 +76,7 @@ export default function SessionDetail() {
       <div className="card">
         <div className="row between">
           <h3>Consent</h3>
-          {consentOpen && <label className="inline small">Method
+          {(consentOpen || canWithdraw) && <label className="inline small">Method
             <select value={method} onChange={(e) => setMethod(e.target.value)}>{methods.map((m) => <option key={m}>{m}</option>)}</select></label>}
         </div>
         <table className="list plain">
@@ -64,12 +88,22 @@ export default function SessionDetail() {
                   {p.consent_at && <span className="small muted"> · {p.consent_method}, {new Date(p.consent_at).toLocaleTimeString()}</span>}</td>
                 <td className="right">{consentOpen && <>
                   <button onClick={() => consent(p.id, "given")} disabled={p.consent_status === "given"}>Consents</button>
-                  <button className="danger-outline" onClick={() => consent(p.id, "declined")}>Declines</button></>}</td>
+                  <button className="danger-outline" onClick={() => consent(p.id, "declined")}>Declines</button></>}
+                  {canWithdraw && p.consent_status === "given" && withdrawing !== p.id &&
+                    <button className="danger-outline" onClick={() => setWithdrawing(p.id)}>Withdraws consent</button>}</td>
               </tr>
             ))}
           </tbody>
         </table>
+        {withdrawing && <div className="confirm">
+          <p><strong>{s.participants.find((p) => p.id === withdrawing)?.display_name}</strong> withdraws consent ({method}).
+            This permanently deletes the recording, every transcript version and speaker labels for this session.
+            The audit log keeps a record that this happened, without any of the content.</p>
+          <div className="row"><button className="danger" onClick={() => withdraw(withdrawing)}>Delete recording and transcript</button>
+            <button onClick={() => setWithdrawing(null)}>Cancel</button></div>
+        </div>}
         {s.status === "consent_declined" && <p className="warn">Consent was declined. This session is kept without any audio.</p>}
+        {s.status === "withdrawn" && <p className="warn">Consent was withdrawn after recording. The audio and everything made from it were deleted.</p>}
         {s.status === "awaiting_consent" && <p className="muted small">Recording unlocks once every participant consents.</p>}
       </div>
 
@@ -93,9 +127,13 @@ export default function SessionDetail() {
           <p className="small muted">{s.audio.source === "upload" ? `Uploaded ${s.audio.filename}` : "Recorded in browser"}
             {s.audio.duration_seconds ? ` · ${Math.round(s.audio.duration_seconds)} s` : ""}
             {s.audio.total_bytes ? ` · ${(s.audio.total_bytes / 1024 / 1024).toFixed(1)} MB` : ""} · encrypted at rest</p>
-          {audioUrl ? <audio controls src={audioUrl} /> : <button onClick={loadAudio}>Play recording</button>}
-          <p className="small muted">Transcription arrives in Sprint 2.</p>
+          {audioUrl ? <audio controls src={audioUrl} ref={audioEl} onLoadedMetadata={onAudioReady}
+            onTimeUpdate={(e) => setCurrentTime(e.currentTarget.currentTime)} /> : <button onClick={loadAudio}>Play recording</button>}
         </div>
+      )}
+      {s.audio?.completed_at && hasTranscriptStage && (
+        <Transcript session={s} canEdit={user?.role === "clinician" || user?.role === "reviewer"} canMapSpeakers={isClinician}
+          currentTime={currentTime} onSeek={seek} onStatusChange={load} />
       )}
       {error && <p className="error">{error}</p>}
     </section>
