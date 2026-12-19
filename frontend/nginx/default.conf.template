@@ -1,12 +1,16 @@
-# Rendered by the nginx image's envsubst at start: ${PORT} and ${BACKEND_URL} come from the environment.
+# Rendered by the nginx image's envsubst at start from PORT, BACKEND_URL and NGINX_LOCAL_RESOLVERS.
 server {
   listen ${PORT};
   listen [::]:${PORT};
   client_max_body_size 4m;   # audio arrives in 1 MB chunks
   root /usr/share/nginx/html;
 
+  # Resolve the backend per request, so nginx starts even while the backend's private DNS name is not up yet.
+  resolver ${NGINX_LOCAL_RESOLVERS} valid=10s ipv6=on;
+
   location /api/ {
-    proxy_pass ${BACKEND_URL};
+    set $backend "${BACKEND_URL}";
+    proxy_pass $backend;
     proxy_set_header Host $host;
     proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
     proxy_set_header X-Forwarded-Proto $scheme;
