@@ -1,0 +1,41 @@
+{
+  "id": "SYN-PATH-01",
+  "title": "Pathology phone call: critical potassium result",
+  "department": "Pathology",
+  "interaction_type": "Pathology communication",
+  "participants": [{"name": "Lab scientist Wen (synthetic)", "role": "Technician", "voice": "female_2"}, {"name": "Dr Omar Synthetic", "role": "Clinician", "voice": "male_1"}],
+  "turns": [
+    {"speaker": 0, "text": "Hi, this is Wen from the pathology lab. I'm calling with a critical result for a patient on ward six."},
+    {"speaker": 1, "text": "Go ahead, this is Doctor Omar, the ward registrar."},
+    {"speaker": 0, "text": "Patient MRN S Y N one two three four. Serum potassium is six point four millimoles per litre."},
+    {"speaker": 1, "text": "Six point four. Was the sample haemolysed?"},
+    {"speaker": 0, "text": "No haemolysis reported on this sample."},
+    {"speaker": 0, "text": "Creatinine is one hundred and ninety micromoles per litre. The previous creatinine two days ago was one hundred and ten."},
+    {"speaker": 1, "text": "Okay, so an acute kidney injury. Can you read the potassium back to me?"},
+    {"speaker": 0, "text": "Potassium six point four, creatinine one ninety."},
+    {"speaker": 1, "text": "Thanks. I'll review the patient now, get an ECG, and start treatment for hyperkalaemia."},
+    {"speaker": 1, "text": "Can you add on a magnesium to that sample?"},
+    {"speaker": 0, "text": "Yes, I'll add magnesium now. It should be back within the hour."},
+    {"speaker": 0, "text": "I'm documenting that the result was given to Doctor Omar at fourteen ten."},
+    {"speaker": 1, "text": "Thank you."}
+  ],
+  "expected": {
+    "entities": [
+      {"type": "investigation", "text": "serum potassium", "value": "6.4", "unit": "mmol/L", "flag": "critical"},
+      {"type": "finding", "text": "haemolysis", "negated": true},
+      {"type": "investigation", "text": "creatinine", "value": "190", "unit": "µmol/L"},
+      {"type": "investigation", "text": "creatinine", "value": "110", "unit": "µmol/L", "temporality": "historical"},
+      {"type": "condition", "text": "acute kidney injury"},
+      {"type": "condition", "text": "hyperkalaemia"},
+      {"type": "investigation", "text": "ECG"},
+      {"type": "investigation", "text": "magnesium"}
+    ],
+    "actions": [
+      {"text": "Review patient", "owner": "Dr Omar", "due": "now"},
+      {"text": "ECG", "owner": "Dr Omar", "due": "now"},
+      {"text": "Start hyperkalaemia treatment", "owner": "Dr Omar", "due": "now"},
+      {"text": "Add magnesium to sample", "owner": "Lab (Wen)", "due": "within the hour"},
+      {"text": "Document result notification at 14:10", "owner": "Lab (Wen)", "due": "now"}
+    ]
+  }
+}

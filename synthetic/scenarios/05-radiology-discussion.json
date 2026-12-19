@@ -1,0 +1,40 @@
+{
+  "id": "SYN-RAD-01",
+  "title": "Radiology discussion: CT abdomen findings",
+  "department": "Radiology",
+  "interaction_type": "Radiology discussion",
+  "participants": [{"name": "Dr Hana Synthetic", "role": "Specialist", "voice": "female_1"}, {"name": "Dr Luca Synthetic", "role": "Clinician", "voice": "male_2"}],
+  "turns": [
+    {"speaker": 1, "text": "Hi Hana, I'm calling about the CT abdomen for my patient in bed four, the one with right lower quadrant pain."},
+    {"speaker": 0, "text": "Yes, I've just reported it. The appendix is dilated at eleven millimetres with surrounding fat stranding."},
+    {"speaker": 0, "text": "Findings are consistent with acute appendicitis."},
+    {"speaker": 1, "text": "Any perforation or abscess?"},
+    {"speaker": 0, "text": "No free gas and no drainable collection. There's a small amount of free fluid in the pelvis."},
+    {"speaker": 0, "text": "Incidentally, there's a nine millimetre lesion in the right kidney. It's probably a simple cyst, but I can't fully characterise it on this phase."},
+    {"speaker": 1, "text": "What would you recommend for that?"},
+    {"speaker": 0, "text": "A renal ultrasound in about six weeks, once the acute issue is sorted."},
+    {"speaker": 1, "text": "Okay. I'll refer to the surgical team now for the appendicitis."},
+    {"speaker": 1, "text": "And I'll put the renal ultrasound in the discharge summary for the GP to arrange."},
+    {"speaker": 0, "text": "Sounds good. The formal report is in the system."},
+    {"speaker": 1, "text": "Thanks Hana."}
+  ],
+  "expected": {
+    "entities": [
+      {"type": "symptom", "text": "right lower quadrant pain"},
+      {"type": "investigation", "text": "CT abdomen"},
+      {"type": "finding", "text": "dilated appendix", "value": "11", "unit": "mm"},
+      {"type": "finding", "text": "fat stranding"},
+      {"type": "condition", "text": "acute appendicitis"},
+      {"type": "finding", "text": "perforation", "negated": true},
+      {"type": "finding", "text": "abscess", "negated": true},
+      {"type": "finding", "text": "free fluid in the pelvis"},
+      {"type": "finding", "text": "right kidney lesion", "value": "9", "unit": "mm"},
+      {"type": "condition", "text": "simple renal cyst", "uncertain": true},
+      {"type": "investigation", "text": "renal ultrasound"}
+    ],
+    "actions": [
+      {"text": "Refer to surgical team", "owner": "Dr Luca", "due": "now"},
+      {"text": "Renal ultrasound", "owner": "GP (via discharge summary)", "due": "about 6 weeks"}
+    ]
+  }
+}

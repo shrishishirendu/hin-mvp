@@ -1,0 +1,11 @@
+fastapi==0.168.3
+uvicorn==0.58.0
+SQLAlchemy==2.1.10
+psycopg[binary]==3.3.10
+cryptography==51.0.1
+python-multipart==0.0.37
+PyJWT==2.15.1
+numpy==2.5.5
+faster-whisper==1.2.1
+av==19.1.0
+sherpa-onnx==2.0.4
