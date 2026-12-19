@@ -42,6 +42,16 @@ cd ../frontend && npm install && npm run dev   # web on :5173
 Demo accounts (seeded): `clinician@hin.test`, `clinician2@hin.test`, `reviewer@hin.test`, `admin@hin.test`,
 all with password `synthetic-demo-only`. Turn seeding off with `HIN_SEED_DEMO_USERS=0`.
 
+## Environments
+
+| Environment | Deploys from | Who moves code there |
+| --- | --- | --- |
+| Staging (Railway) | `main` | Claude merges reviewed, green PRs into `main`; staging redeploys on every push |
+| Production (Railway) | `production` | You, by merging a `main` → `production` pull request when staging looks right |
+
+Each environment has its own Postgres, audio volume, keys and URL. Staging seeds the demo accounts; production does
+not, and creates one admin from `HIN_BOOTSTRAP_ADMIN_EMAIL` and `HIN_BOOTSTRAP_ADMIN_PASSWORD` (set in Railway).
+
 ## Tests
 
 ```bash

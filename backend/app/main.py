@@ -31,6 +31,16 @@ def init_db(bind=engine, seed: bool = settings.seed_demo_users) -> None:
                 if not db.scalar(select(User).where(User.email == email)):
                     db.add(User(email=email, full_name=name, role=role, password_hash=hash_password(DEMO_PASSWORD)))
             db.commit()
+    email, password = settings.bootstrap_admin_email, settings.bootstrap_admin_password
+    if email and password:
+        if len(password) < 12:
+            raise RuntimeError("HIN_BOOTSTRAP_ADMIN_PASSWORD must be at least 12 characters")
+        with SessionLocal(bind=bind) as db:
+            email = email.strip().lower()
+            if not db.scalar(select(User).where(User.email == email)):
+                db.add(User(email=email, full_name="Bootstrap admin", role=Role.admin, password_hash=hash_password(password)))
+                db.commit()
+                log.warning("Created bootstrap admin %s", email)
 
 
 @asynccontextmanager
@@ -47,7 +57,7 @@ def create_app(with_lifespan: bool = True) -> FastAPI:
 
     @app.get("/api/health")
     def health():
-        return {"status": "ok"}
+        return {"status": "ok", "environment": settings.environment, "version": app.version}
 
     return app
 
