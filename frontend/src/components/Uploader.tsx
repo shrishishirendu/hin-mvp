@@ -3,6 +3,8 @@ import { api, ApiError, putChunk, type AudioStatus } from "../api";
 
 const ALLOWED = [".wav", ".mp3", ".m4a"];
 const MAX_MINUTES = 60;
+// A synthetic GP consult read by two computer voices (synthetic/make_spoken_sample.py). No real person is in it.
+const SAMPLE = { url: "/samples/gp-visit-synthetic.m4a", name: "gp-visit-synthetic.m4a" };
 
 function durationOf(file: File): Promise<number | null> {
   return new Promise((resolve) => {
@@ -30,7 +32,17 @@ export default function Uploader({ sessionId, onDone }: { sessionId: string; onD
     setFile(f);
   };
 
-  const upload = async () => {
+  const useSample = async () => {
+    setError(""); setBusy(true);
+    try {
+      const blob = await (await fetch(SAMPLE.url)).blob();
+      const f = new File([blob], SAMPLE.name, { type: "audio/mp4" });
+      setFile(f);
+      await upload(f);
+    } catch (e) { setError((e as Error).message); setBusy(false); }
+  };
+
+  const upload = async (file: File | null) => {
     if (!file) return;
     setBusy(true); setError("");
     try {
@@ -63,7 +75,11 @@ export default function Uploader({ sessionId, onDone }: { sessionId: string; onD
       <input type="file" accept=".wav,.mp3,.m4a,audio/wav,audio/mpeg,audio/mp4" disabled={busy} onChange={(e) => pick(e.target.files?.[0] ?? null)} />
       {file && <p className="small muted">{file.name} · {(file.size / 1024 / 1024).toFixed(1)} MB</p>}
       {(busy || progress > 0) && <div className="progress"><div style={{ width: `${progress * 100}%` }} /><span>{Math.round(progress * 100)}%</span></div>}
-      <button className="primary" disabled={!file || busy} onClick={upload}>{busy ? "Uploading…" : "Upload"}</button>
+      <div className="row">
+        <button className="primary" disabled={!file || busy} onClick={() => upload(file)}>{busy ? "Uploading…" : "Upload"}</button>
+        <span className="muted small">or</span>
+        <button disabled={busy} onClick={useSample}>Use the sample synthetic GP consult (2 min)</button>
+      </div>
       {error && <p className="error">{error}</p>}
     </div>
   );
