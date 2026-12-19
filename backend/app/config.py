@@ -32,6 +32,8 @@ class Settings:
     asr_engine: str = field(default_factory=lambda: os.getenv("HIN_ASR_ENGINE", "whisper"))
     whisper_model: str = field(default_factory=lambda: os.getenv("HIN_WHISPER_MODEL", "base.en"))
     whisper_model_dir: str | None = field(default_factory=lambda: os.getenv("HIN_WHISPER_MODEL_DIR"))
+    # Pretrained speaker-embedding model (ONNX, sherpa-onnx). Without it, a basic voice fingerprint is used (SPK-01).
+    speaker_model: str | None = field(default_factory=lambda: os.getenv("HIN_SPEAKER_MODEL"))
     # Words the engine is less sure of than this are highlighted for review (TRN-02).
     low_confidence: float = field(default_factory=lambda: float(os.getenv("HIN_LOW_CONFIDENCE", "0.6")))
     # Background transcription worker; tests run jobs directly instead.

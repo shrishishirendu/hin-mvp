@@ -10,7 +10,7 @@ from .. import audit
 from ..knowledge import all_entries, build_prompt, current_version
 from ..models import (JobStatus, RecordingSession, SessionStatus, Transcript, TranscriptionJob, utcnow)
 from ..storage import get_store
-from .diarize import assign_speakers
+from .diarize import assign_speakers, get_embedder
 from .engines import SAMPLE_RATE, RawSegment, decode_audio, get_engine
 
 log = logging.getLogger(__name__)
@@ -58,7 +58,8 @@ def run_job(db: Session, job_id: str) -> None:
         entries = all_entries(db)
         glossary_version = current_version(db)
         engine = get_engine()
-        job.engine, job.audio_seconds = engine.name, seconds
+        engine_name = f"{engine.name} + {get_embedder().name}"
+        job.engine, job.audio_seconds = engine_name, seconds
         db.commit()
         raw = engine.transcribe(audio, build_prompt(entries))
         labels = assign_speakers(audio, [(r.start, r.end) for r in raw], len(s.participants))
@@ -81,13 +82,13 @@ def run_job(db: Session, job_id: str) -> None:
         return _fail(db, job, "Consent was withdrawn during transcription; nothing was kept")
     if a.duration_seconds is None:
         a.duration_seconds = seconds
-    t = Transcript(session_id=s.id, version=1, source="asr", engine=engine.name, glossary_version=glossary_version, segments=segments)
+    t = Transcript(session_id=s.id, version=1, source="asr", engine=engine_name, glossary_version=glossary_version, segments=segments)
     db.add(t)
     s.status = SessionStatus.ready_for_review
     job.status, job.finished_at = JobStatus.done, utcnow()
     db.flush()
     audit.record(db, None, None, "create", "transcript", t.id,
-                 {"session_id": s.id, "version": 1, "engine": engine.name, "glossary_version": glossary_version,
+                 {"session_id": s.id, "version": 1, "engine": engine_name, "glossary_version": glossary_version,
                   "segments": len(segments), "audio_seconds": round(seconds, 1)})
     db.commit()
 

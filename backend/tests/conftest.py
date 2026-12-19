@@ -29,8 +29,10 @@ def engine(tmp_path):
 
 
 @pytest.fixture(autouse=True)
-def fake_speech_engine():
+def fake_speech_engine(monkeypatch):
+    from app.asr import diarize
     set_engine(FakeEngine())
+    monkeypatch.setattr(diarize, "_embedder", diarize.BasicEmbedder())
     yield
     set_engine(None)
 

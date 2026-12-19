@@ -56,7 +56,7 @@ def test_transcript_segments_speakers_and_flags(client, clin):
     s = upload_and_transcribe(client, clin)
     assert client.get(f"/api/sessions/{s['id']}", headers=clin).json()["status"] == "ready_for_review"
     t = client.get(f"/api/sessions/{s['id']}/transcript", headers=clin).json()
-    assert t["job"]["status"] == "done" and t["job"]["engine"] == "fake"
+    assert t["job"]["status"] == "done" and t["job"]["engine"] == "fake + basic-mfcc"
     assert abs(t["job"]["audio_seconds"] - 12.0) < 0.1
     segs = t["transcript"]["segments"]
     assert len(segs) == 4
@@ -185,3 +185,18 @@ def test_glossary_is_versioned_and_admins_can_add(client, clin, admin):
     assert t["transcript"]["glossary_version"] == g["version"] + "+a1"
     events = client.get("/api/audit", params={"action": "create"}, headers=admin).json()
     assert any(e["object_type"] == "glossary_entry" for e in events)
+
+
+def test_pretrained_speaker_model_separates_voices_when_present():
+    """Runs only where the CAM++ model is available (the container image, or HIN_SPEAKER_MODEL locally)."""
+    import os
+    import numpy as np
+    import pytest
+    from app.asr.diarize import ModelEmbedder, assign_speakers
+    from app.asr.engines import decode_audio
+    path = os.getenv("HIN_SPEAKER_MODEL")
+    if not path or not os.path.exists(path):
+        pytest.skip("speaker model not installed")
+    audio = decode_audio(two_speaker_wav(4))
+    labels = assign_speakers(audio, [(0, 3), (3, 6), (6, 9), (9, 12)], 2, embedder=ModelEmbedder(path))
+    assert labels == ["S1", "S2", "S1", "S2"]

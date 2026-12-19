@@ -1,11 +1,17 @@
-"""Basic speaker separation (SPK-01, first cut).
+"""Speaker separation (SPK-01).
 
-Each transcript segment gets a voice fingerprint (MFCC mean and spread), and segments are grouped into as many
-speakers as the session has participants. Labels are S1, S2 ... in order of first speech. This never names anyone:
+Each transcript segment gets a voice embedding, and segments are grouped into as many speakers as the session has
+participants. The embedding comes from a pretrained speaker model (CAM++ via sherpa-onnx) when HIN_SPEAKER_MODEL points
+at one, as it does in the container image; otherwise from a basic fingerprint (MFCC mean and spread). Labels are S1, S2 ... in order of first speech. This never names anyone:
 a clinician maps each label to a participant. Accuracy is to be measured on the synthetic pack (PLT-05) and the
 method replaced by a trained diarisation model if it falls short.
 """
+import logging
+from pathlib import Path
+
 import numpy as np
+
+log = logging.getLogger(__name__)
 
 SR = 16_000
 
@@ -74,19 +80,66 @@ def _kmeans(x: np.ndarray, k: int, iters: int = 50) -> np.ndarray:
     return labels
 
 
-def assign_speakers(audio: np.ndarray, spans: list[tuple[float, float]], n_speakers: int) -> list[str]:
+class BasicEmbedder:
+    name = "basic-mfcc"
+
+    def vectors(self, pieces: list[np.ndarray]) -> np.ndarray:
+        x = np.array([embed(p) for p in pieces])
+        return (x - x.mean(axis=0)) / (x.std(axis=0) + 1e-6)
+
+
+class ModelEmbedder:
+    """Pretrained speaker embeddings, compared by direction (cosine)."""
+
+    def __init__(self, path: str):
+        import sherpa_onnx
+        self.name = "speaker-model/" + Path(path).stem
+        self.extractor = sherpa_onnx.SpeakerEmbeddingExtractor(
+            sherpa_onnx.SpeakerEmbeddingExtractorConfig(model=path, num_threads=2))
+
+    def vectors(self, pieces: list[np.ndarray]) -> np.ndarray:
+        out = []
+        for p in pieces:
+            if len(p) < SR:  # the model needs about a second; pad very short turns with silence
+                p = np.pad(p, (0, SR - len(p)))
+            stream = self.extractor.create_stream()
+            stream.accept_waveform(SR, np.ascontiguousarray(p, dtype=np.float32))
+            stream.input_finished()
+            v = np.array(self.extractor.compute(stream))
+            out.append(v / (np.linalg.norm(v) + 1e-9))
+        return np.array(out)
+
+
+_embedder = None
+
+
+def get_embedder():
+    global _embedder
+    if _embedder is None:
+        from ..config import settings
+        path = settings.speaker_model
+        if path and Path(path).exists():
+            try:
+                _embedder = ModelEmbedder(path)
+            except Exception:  # noqa: BLE001 - fall back rather than fail the transcript
+                log.exception("Could not load speaker model %s; using the basic method", path)
+        if _embedder is None:
+            _embedder = BasicEmbedder()
+    return _embedder
+
+
+def assign_speakers(audio: np.ndarray, spans: list[tuple[float, float]], n_speakers: int, embedder=None) -> list[str]:
     """Return a label (S1, S2 ...) for each (start, end) span in seconds."""
     if not spans:
         return []
     k = max(1, min(n_speakers, len(spans)))
     if k == 1:
         return ["S1"] * len(spans)
-    vecs = []
+    pieces = []
     for start, end in spans:
         piece = audio[int(start * SR):max(int(end * SR), int(start * SR) + 400)]
-        vecs.append(embed(piece if len(piece) else np.zeros(400, dtype=np.float32)))
-    x = np.array(vecs)
-    x = (x - x.mean(axis=0)) / (x.std(axis=0) + 1e-6)
+        pieces.append(piece if len(piece) else np.zeros(400, dtype=np.float32))
+    x = (embedder or get_embedder()).vectors(pieces)
     raw = _kmeans(x, k)
     order: dict[int, str] = {}
     for r in raw:
