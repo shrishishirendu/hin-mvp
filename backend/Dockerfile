@@ -7,5 +7,5 @@ COPY app ./app
 RUN useradd -m hin && mkdir -p /data/audio && chown -R hin /data
 USER hin
 EXPOSE 8000
-# Bind on IPv6 "::" too, so private networks that use IPv6 (Railway) can reach it.
-CMD ["sh", "-c", "exec uvicorn app.main:app --host :: --port ${PORT} --proxy-headers --forwarded-allow-ips='*'"]
+# Railway private networking resolves to IPv4 in environments created after Oct 2025.
+CMD ["sh", "-c", "exec uvicorn app.main:app --host 0.0.0.0 --port ${PORT} --proxy-headers --forwarded-allow-ips='*'"]
