@@ -130,7 +130,7 @@ class ConsentIn(BaseModel):
     @field_validator("status")
     @classmethod
     def not_pending(cls, v: ConsentStatus) -> ConsentStatus:
-        if v == ConsentStatus.pending:
+        if v not in (ConsentStatus.given, ConsentStatus.declined):
             raise ValueError("status must be given or declined")
         return v
 

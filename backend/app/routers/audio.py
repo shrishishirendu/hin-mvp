@@ -6,6 +6,7 @@ from fastapi.responses import StreamingResponse
 from sqlalchemy.orm import Session
 
 from .. import audit
+from ..asr.pipeline import enqueue
 from ..access import get_session_for, require_clinician_owner_or_member
 from ..config import settings
 from ..db import get_db
@@ -122,7 +123,8 @@ def complete(session_id: str, body: AudioComplete, request: Request, db: Session
     a.total_chunks, a.total_bytes, a.completed_at = body.total_chunks, size, utcnow()
     if body.duration_seconds is not None:
         a.duration_seconds = body.duration_seconds
-    s.status = SessionStatus.processing  # Sprint 2 picks this up for transcription
+    s.status = SessionStatus.processing
+    enqueue(db, s.id)  # the transcription worker picks this up
     audit.record(db, request, user, "create", "audio", a.id, {"session_id": s.id, "source": a.source, "bytes": size})
     db.commit()
     db.refresh(a)

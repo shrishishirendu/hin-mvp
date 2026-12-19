@@ -2,10 +2,10 @@ export type Role = "clinician" | "reviewer" | "admin";
 export type User = { id: string; email: string; full_name: string; role: Role; is_active: boolean };
 export type SessionStatus =
   | "awaiting_consent" | "consent_declined" | "ready_to_record" | "recording"
-  | "processing" | "ready_for_review" | "approved";
+  | "processing" | "ready_for_review" | "approved" | "withdrawn";
 export type Participant = {
   id: string; position: number; display_name: string; role: string;
-  consent_status: "pending" | "given" | "declined"; consent_at: string | null; consent_method: string | null;
+  consent_status: "pending" | "given" | "declined" | "withdrawn"; consent_at: string | null; consent_method: string | null;
 };
 export type Audio = {
   source: string; filename: string | null; content_type: string; total_chunks: number | null;
@@ -28,7 +28,33 @@ export type AuditEvent = {
 
 export const STATUS_LABELS: Record<SessionStatus, string> = {
   awaiting_consent: "Awaiting consent", consent_declined: "Consent declined", ready_to_record: "Ready to record",
-  recording: "Recording", processing: "Processing", ready_for_review: "Ready for review", approved: "Approved",
+  recording: "Recording", processing: "Transcribing", ready_for_review: "Ready for review", approved: "Approved",
+  withdrawn: "Consent withdrawn",
+};
+
+export type Word = { text: string; start: number; end: number; p: number };
+export type Segment = {
+  id: string; start: number; end: number; speaker: string; text: string; unclear: boolean; edited: boolean; words: Word[];
+};
+export type TranscriptVersion = {
+  version: number; source: "asr" | "edit"; engine: string | null; glossary_version: string; created_at: string;
+  created_by: string | null; note: string | null; segments: Segment[]; flagged_count: number;
+};
+export type TranscriptState = {
+  job: null | { status: "queued" | "running" | "done" | "failed"; error: string | null; engine: string | null;
+    audio_seconds: number | null; created_at: string; started_at: string | null; finished_at: string | null };
+  low_confidence: number;
+  latest_version: number | null;
+  versions: { version: number; source: string; created_at: string; created_by: string | null; note: string | null }[];
+  transcript: TranscriptVersion | null;
+  speakers: Record<string, string>;
+};
+export type GlossaryEntry = { term: string; type: string; abbreviations: string[]; synonyms: string[]; source: "file" | "admin" };
+export type Glossary = { version: string; count: number; types: string[]; entries: GlossaryEntry[] };
+
+export const clock = (sec: number) => {
+  const s = Math.max(0, Math.floor(sec));
+  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
 };
 
 export class ApiError extends Error {
