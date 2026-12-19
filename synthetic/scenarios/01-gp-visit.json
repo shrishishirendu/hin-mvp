@@ -1,0 +1,59 @@
+{
+  "id": "SYN-GP-01",
+  "title": "GP visit: persistent cough and blood pressure review",
+  "department": "General practice",
+  "interaction_type": "Doctor-patient consultation",
+  "participants": [{"name": "Dr Maya Synthetic", "role": "Clinician", "voice": "female_1"}, {"name": "Patient Theo (synthetic)", "role": "Patient", "voice": "male_1"}],
+  "turns": [
+    {"speaker": 0, "text": "Good morning Theo, come in and have a seat. What brings you in today?"},
+    {"speaker": 1, "text": "Morning doctor. I've had this cough for about three weeks now and it just isn't going away."},
+    {"speaker": 0, "text": "Three weeks. Is it a dry cough, or are you bringing anything up?"},
+    {"speaker": 1, "text": "Mostly dry. Sometimes a bit of clear phlegm in the mornings."},
+    {"speaker": 0, "text": "Any fever, night sweats or weight loss?"},
+    {"speaker": 1, "text": "No fever, no night sweats. My weight's been the same."},
+    {"speaker": 0, "text": "Any chest pain or shortness of breath?"},
+    {"speaker": 1, "text": "No chest pain. Maybe a little short of breath when I climb stairs, but I'm not sure if that's new."},
+    {"speaker": 0, "text": "Okay. You had pneumonia back in 2019, didn't you?"},
+    {"speaker": 1, "text": "Yes, I was in hospital for a few days that winter."},
+    {"speaker": 0, "text": "And you're still taking amlodipine five milligrams once a day for your blood pressure?"},
+    {"speaker": 1, "text": "Yes, every morning."},
+    {"speaker": 0, "text": "Any allergies to medicines?"},
+    {"speaker": 1, "text": "Penicillin. I get a rash."},
+    {"speaker": 0, "text": "Right. Let me check you over. Your blood pressure today is one hundred and forty-two over eighty-eight. Temperature is thirty-six point nine. Oxygen saturation ninety-seven percent."},
+    {"speaker": 0, "text": "Your chest sounds mostly clear, possibly a few crackles at the right base, but I can't be certain."},
+    {"speaker": 0, "text": "Given how long it's been, I'd like you to have a chest X-ray, and a full blood count and CRP."},
+    {"speaker": 1, "text": "Sure. Where do I go for those?"},
+    {"speaker": 0, "text": "The front desk will give you the forms. Please get them done this week. I'll call you with the results."},
+    {"speaker": 0, "text": "Your blood pressure is a little high today. Can you keep a home blood pressure diary for two weeks and bring it to your next appointment?"},
+    {"speaker": 1, "text": "Okay, I can do that."},
+    {"speaker": 0, "text": "Let's book a review in two weeks. If you get a fever, chest pain or you're coughing up blood, come back sooner or go to the emergency department."},
+    {"speaker": 1, "text": "Got it. Thanks doctor."}
+  ],
+  "expected": {
+    "entities": [
+      {"type": "symptom", "text": "cough", "negated": false, "temporality": "current"},
+      {"type": "symptom", "text": "fever", "negated": true},
+      {"type": "symptom", "text": "night sweats", "negated": true},
+      {"type": "symptom", "text": "weight loss", "negated": true},
+      {"type": "symptom", "text": "chest pain", "negated": true},
+      {"type": "symptom", "text": "shortness of breath", "negated": false, "uncertain": true},
+      {"type": "condition", "text": "pneumonia", "temporality": "historical"},
+      {"type": "medicine", "text": "amlodipine", "dose": "5 mg", "frequency": "once daily"},
+      {"type": "allergy", "text": "penicillin", "reaction": "rash"},
+      {"type": "vital", "text": "blood pressure", "value": "142/88", "unit": "mmHg"},
+      {"type": "vital", "text": "temperature", "value": "36.9", "unit": "°C"},
+      {"type": "vital", "text": "oxygen saturation", "value": "97", "unit": "%"},
+      {"type": "finding", "text": "crackles at the right base", "uncertain": true},
+      {"type": "investigation", "text": "chest X-ray"},
+      {"type": "investigation", "text": "full blood count"},
+      {"type": "investigation", "text": "CRP"}
+    ],
+    "actions": [
+      {"text": "Chest X-ray, FBC and CRP", "owner": "Patient", "due": "this week"},
+      {"text": "Call patient with results", "owner": "Clinician", "due": "not stated"},
+      {"text": "Home blood pressure diary", "owner": "Patient", "due": "2 weeks"},
+      {"text": "Review appointment", "owner": "not stated", "due": "2 weeks"},
+      {"text": "Return or go to ED if fever, chest pain or haemoptysis", "owner": "Patient", "due": "not stated"}
+    ]
+  }
+}

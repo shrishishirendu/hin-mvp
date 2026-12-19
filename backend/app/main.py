@@ -1,0 +1,56 @@
+import logging
+from contextlib import asynccontextmanager
+
+from fastapi import FastAPI
+from sqlalchemy import select
+
+from .audit import install_append_only_guards
+from .config import settings
+from .db import Base, SessionLocal, engine
+from .models import Role, User
+from .routers import audio, audit_log, auth, sessions, users
+from .security import hash_password
+
+log = logging.getLogger("hin")
+
+DEMO_USERS = [
+    ("clinician@hin.test", "Dr Demo Clinician", Role.clinician),
+    ("clinician2@hin.test", "Dr Second Clinician", Role.clinician),
+    ("reviewer@hin.test", "Demo Clinical Reviewer", Role.reviewer),
+    ("admin@hin.test", "Demo Privacy Admin", Role.admin),
+]
+DEMO_PASSWORD = "synthetic-demo-only"
+
+
+def init_db(bind=engine, seed: bool = settings.seed_demo_users) -> None:
+    Base.metadata.create_all(bind)
+    install_append_only_guards(bind)
+    if seed:
+        with SessionLocal(bind=bind) as db:
+            for email, name, role in DEMO_USERS:
+                if not db.scalar(select(User).where(User.email == email)):
+                    db.add(User(email=email, full_name=name, role=role, password_hash=hash_password(DEMO_PASSWORD)))
+            db.commit()
+
+
+@asynccontextmanager
+async def lifespan(_: FastAPI):
+    init_db()
+    yield
+
+
+def create_app(with_lifespan: bool = True) -> FastAPI:
+    app = FastAPI(lifespan=lifespan if with_lifespan else None, title="Healthcare Intelligence Network API", version="0.1.0",
+                  description="MVP: consented recording, transcription and source-linked reports. Synthetic data only.")
+    for r in (auth.router, users.router, sessions.router, audio.router, audit_log.router):
+        app.include_router(r)
+
+    @app.get("/api/health")
+    def health():
+        return {"status": "ok"}
+
+    return app
+
+
+app = create_app()
+

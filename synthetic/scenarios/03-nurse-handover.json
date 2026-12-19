@@ -1,0 +1,52 @@
+{
+  "id": "SYN-NURSE-01",
+  "title": "Evening nurse handover, medical ward bed 12",
+  "department": "Nursing (ward)",
+  "interaction_type": "Nurse handover",
+  "participants": [{"name": "Nurse Priya (synthetic)", "role": "Nurse", "voice": "female_1"}, {"name": "Nurse Ben (synthetic)", "role": "Nurse", "voice": "male_2"}],
+  "turns": [
+    {"speaker": 0, "text": "Bed twelve is Mr Okafor, seventy-four, admitted yesterday with cellulitis of the left lower leg."},
+    {"speaker": 0, "text": "He's on IV cefazolin two grams eight-hourly. Next dose is due at twenty-two hundred."},
+    {"speaker": 1, "text": "Any allergies?"},
+    {"speaker": 0, "text": "No known allergies."},
+    {"speaker": 0, "text": "Obs at eighteen hundred: temp thirty-seven point eight, heart rate ninety-two, BP one-thirty over seventy-six, resp rate eighteen, sats ninety-six on room air."},
+    {"speaker": 1, "text": "Temp's up a bit from this morning?"},
+    {"speaker": 0, "text": "Yes, it was thirty-seven point two this morning. I've told the registrar and she said to repeat obs in two hours and call her if it goes over thirty-eight point five."},
+    {"speaker": 0, "text": "The redness has spread slightly past the pen marking on his shin, maybe a centimetre. Hard to say for sure in this light."},
+    {"speaker": 1, "text": "Okay, I'll have a look with a torch."},
+    {"speaker": 0, "text": "He's type two diabetic, on metformin five hundred milligrams twice daily. BGL at seventeen hundred was eleven point four."},
+    {"speaker": 0, "text": "He's not had any chest pain. Mobilising with a frame and assistance of one. Falls risk is high."},
+    {"speaker": 0, "text": "Blood cultures were taken this afternoon, results pending."},
+    {"speaker": 1, "text": "Anything outstanding?"},
+    {"speaker": 0, "text": "Please do a BGL before bed, and chase the blood culture results in the morning. Daughter is calling at eight to get an update."},
+    {"speaker": 1, "text": "Got it. Thanks Priya."}
+  ],
+  "expected": {
+    "entities": [
+      {"type": "condition", "text": "cellulitis of the left lower leg", "temporality": "current"},
+      {"type": "medicine", "text": "cefazolin", "dose": "2 g", "route": "IV", "frequency": "8-hourly"},
+      {"type": "allergy", "text": "no known allergies", "negated": true},
+      {"type": "vital", "text": "temperature", "value": "37.8", "unit": "°C"},
+      {"type": "vital", "text": "heart rate", "value": "92", "unit": "bpm"},
+      {"type": "vital", "text": "blood pressure", "value": "130/76", "unit": "mmHg"},
+      {"type": "vital", "text": "respiratory rate", "value": "18", "unit": "/min"},
+      {"type": "vital", "text": "oxygen saturation", "value": "96", "unit": "%", "context": "room air"},
+      {"type": "vital", "text": "temperature", "value": "37.2", "unit": "°C", "temporality": "historical"},
+      {"type": "finding", "text": "redness spread past marking", "uncertain": true},
+      {"type": "condition", "text": "type 2 diabetes"},
+      {"type": "medicine", "text": "metformin", "dose": "500 mg", "frequency": "twice daily"},
+      {"type": "vital", "text": "blood glucose", "value": "11.4", "unit": "mmol/L"},
+      {"type": "symptom", "text": "chest pain", "negated": true},
+      {"type": "investigation", "text": "blood cultures", "result": "pending"}
+    ],
+    "actions": [
+      {"text": "Give cefazolin dose", "owner": "Nurse Ben", "due": "22:00"},
+      {"text": "Repeat observations", "owner": "Nurse Ben", "due": "in 2 hours"},
+      {"text": "Call registrar if temperature over 38.5", "owner": "Nurse Ben", "due": "if triggered"},
+      {"text": "Check redness with a torch", "owner": "Nurse Ben", "due": "not stated"},
+      {"text": "BGL before bed", "owner": "Nurse Ben", "due": "bedtime"},
+      {"text": "Chase blood culture results", "owner": "not stated", "due": "morning"},
+      {"text": "Update daughter", "owner": "not stated", "due": "20:00"}
+    ]
+  }
+}

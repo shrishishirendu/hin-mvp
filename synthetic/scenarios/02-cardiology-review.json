@@ -1,0 +1,51 @@
+{
+  "id": "SYN-CARD-01",
+  "title": "Cardiology review after atrial fibrillation diagnosis",
+  "department": "Cardiology",
+  "interaction_type": "Specialist appointment",
+  "participants": [{"name": "Dr Arjun Synthetic", "role": "Specialist", "voice": "male_2"}, {"name": "Patient Grace (synthetic)", "role": "Patient", "voice": "female_2"}, {"name": "Sam (synthetic)", "role": "Carer or family", "voice": "male_1"}],
+  "turns": [
+    {"speaker": 0, "text": "Hello Grace, and you must be Sam. Thanks for coming. How have you been since we started the apixaban?"},
+    {"speaker": 1, "text": "Better, I think. The palpitations are less often."},
+    {"speaker": 0, "text": "Good. Any bleeding, bruising or blood in your urine?"},
+    {"speaker": 1, "text": "No bleeding. A small bruise on my arm, but I bumped it."},
+    {"speaker": 2, "text": "She did get dizzy once last week when she stood up quickly."},
+    {"speaker": 0, "text": "Thanks Sam, that's useful. Did you faint or fall, Grace?"},
+    {"speaker": 1, "text": "No, I didn't fall. I just held on to the bench."},
+    {"speaker": 0, "text": "So you're on apixaban five milligrams twice a day and metoprolol twenty-five milligrams twice a day."},
+    {"speaker": 1, "text": "That's right."},
+    {"speaker": 0, "text": "Your heart rate today is seventy-eight, and the ECG shows you're still in atrial fibrillation, but the rate is controlled."},
+    {"speaker": 0, "text": "Your echo from March showed an ejection fraction of fifty-five percent, which is normal."},
+    {"speaker": 0, "text": "I'd like to repeat your kidney function and a full blood count, because apixaban dosing depends on the kidneys."},
+    {"speaker": 0, "text": "For the dizziness, I'll reduce the metoprolol to twelve and a half milligrams twice a day and see how you go."},
+    {"speaker": 2, "text": "Should we be checking her blood pressure at home?"},
+    {"speaker": 0, "text": "Yes, that would help. Sam, could you check it each morning and write it down?"},
+    {"speaker": 2, "text": "I can do that."},
+    {"speaker": 0, "text": "We'll also refer you to the AF clinic nurse to talk about whether rhythm control is an option. I'll send that referral today."},
+    {"speaker": 0, "text": "I'll see you again in three months. If the dizziness gets worse or you faint, call the clinic straight away."},
+    {"speaker": 1, "text": "Thank you, doctor."}
+  ],
+  "expected": {
+    "entities": [
+      {"type": "condition", "text": "atrial fibrillation", "temporality": "current"},
+      {"type": "symptom", "text": "palpitations", "negated": false},
+      {"type": "symptom", "text": "bleeding", "negated": true},
+      {"type": "symptom", "text": "dizzy", "negated": false},
+      {"type": "symptom", "text": "fall", "negated": true},
+      {"type": "medicine", "text": "apixaban", "dose": "5 mg", "frequency": "twice daily"},
+      {"type": "medicine", "text": "metoprolol", "dose": "25 mg", "frequency": "twice daily", "change": "reduced to 12.5 mg twice daily"},
+      {"type": "vital", "text": "heart rate", "value": "78", "unit": "bpm"},
+      {"type": "investigation", "text": "ECG", "result": "atrial fibrillation, rate controlled"},
+      {"type": "investigation", "text": "echocardiogram", "result": "ejection fraction 55%", "temporality": "historical"},
+      {"type": "investigation", "text": "kidney function"},
+      {"type": "investigation", "text": "full blood count"}
+    ],
+    "actions": [
+      {"text": "Repeat kidney function and FBC", "owner": "not stated", "due": "not stated"},
+      {"text": "Reduce metoprolol to 12.5 mg twice daily", "owner": "Clinician", "due": "now"},
+      {"text": "Home blood pressure each morning", "owner": "Carer (Sam)", "due": "ongoing"},
+      {"text": "Referral to AF clinic nurse", "owner": "Clinician", "due": "today"},
+      {"text": "Review appointment", "owner": "not stated", "due": "3 months"}
+    ]
+  }
+}

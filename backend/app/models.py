@@ -1,0 +1,133 @@
+"""Data model for Sprint 1: users, recording sessions, participants, consent, audio and audit."""
+import enum
+import uuid
+from datetime import datetime, timezone
+
+from sqlalchemy import JSON, DateTime, Enum, ForeignKey, Integer, String, Text, UniqueConstraint
+from sqlalchemy.orm import Mapped, mapped_column, relationship
+
+from .db import Base
+
+
+def utcnow() -> datetime:
+    return datetime.now(timezone.utc)
+
+
+def new_id() -> str:
+    return str(uuid.uuid4())
+
+
+class Role(str, enum.Enum):
+    clinician = "clinician"
+    reviewer = "reviewer"
+    admin = "admin"
+
+
+class SessionStatus(str, enum.Enum):
+    awaiting_consent = "awaiting_consent"
+    consent_declined = "consent_declined"
+    ready_to_record = "ready_to_record"
+    recording = "recording"
+    processing = "processing"
+    ready_for_review = "ready_for_review"
+    approved = "approved"
+
+
+class ConsentStatus(str, enum.Enum):
+    pending = "pending"
+    given = "given"
+    declined = "declined"
+
+
+class User(Base):
+    __tablename__ = "users"
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    email: Mapped[str] = mapped_column(String(255), unique=True, index=True)
+    full_name: Mapped[str] = mapped_column(String(200))
+    role: Mapped[Role] = mapped_column(Enum(Role, native_enum=False))
+    password_hash: Mapped[str] = mapped_column(String(255))
+    is_active: Mapped[bool] = mapped_column(default=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+class RecordingSession(Base):
+    __tablename__ = "recording_sessions"
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    department: Mapped[str] = mapped_column(String(80))
+    interaction_type: Mapped[str] = mapped_column(String(80))
+    encounter_reference: Mapped[str] = mapped_column(String(120))
+    status: Mapped[SessionStatus] = mapped_column(Enum(SessionStatus, native_enum=False), default=SessionStatus.awaiting_consent)
+    created_by_id: Mapped[str] = mapped_column(ForeignKey("users.id"))
+    reviewer_id: Mapped[str | None] = mapped_column(ForeignKey("users.id"), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, onupdate=utcnow)
+
+    participants: Mapped[list["Participant"]] = relationship(back_populates="session", cascade="all, delete-orphan", order_by="Participant.position")
+    members: Mapped[list["SessionMember"]] = relationship(cascade="all, delete-orphan")
+    audio: Mapped["AudioAsset | None"] = relationship(back_populates="session", cascade="all, delete-orphan", uselist=False)
+    created_by: Mapped[User] = relationship(foreign_keys=[created_by_id])
+
+
+class SessionMember(Base):
+    """A clinician added to a session (besides its creator) who may access it."""
+    __tablename__ = "session_members"
+    session_id: Mapped[str] = mapped_column(ForeignKey("recording_sessions.id", ondelete="CASCADE"), primary_key=True)
+    user_id: Mapped[str] = mapped_column(ForeignKey("users.id"), primary_key=True)
+
+
+class Participant(Base):
+    """A person in the conversation. Not a user account: patients are participants, never users."""
+    __tablename__ = "participants"
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    session_id: Mapped[str] = mapped_column(ForeignKey("recording_sessions.id", ondelete="CASCADE"), index=True)
+    position: Mapped[int] = mapped_column(Integer)
+    display_name: Mapped[str] = mapped_column(String(200))
+    role: Mapped[str] = mapped_column(String(60))
+    consent_status: Mapped[ConsentStatus] = mapped_column(Enum(ConsentStatus, native_enum=False), default=ConsentStatus.pending)
+    consent_captured_by_id: Mapped[str | None] = mapped_column(ForeignKey("users.id"), nullable=True)
+    consent_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    consent_method: Mapped[str | None] = mapped_column(String(40), nullable=True)
+
+    session: Mapped[RecordingSession] = relationship(back_populates="participants")
+
+
+class AudioAsset(Base):
+    __tablename__ = "audio_assets"
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    session_id: Mapped[str] = mapped_column(ForeignKey("recording_sessions.id", ondelete="CASCADE"), unique=True)
+    source: Mapped[str] = mapped_column(String(20))  # "browser" or "upload"
+    filename: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    content_type: Mapped[str] = mapped_column(String(80))
+    total_chunks: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    total_bytes: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    duration_seconds: Mapped[float | None] = mapped_column(nullable=True)
+    completed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+    session: Mapped[RecordingSession] = relationship(back_populates="audio")
+    chunks: Mapped[list["AudioChunk"]] = relationship(cascade="all, delete-orphan", order_by="AudioChunk.index")
+
+
+class AudioChunk(Base):
+    __tablename__ = "audio_chunks"
+    __table_args__ = (UniqueConstraint("audio_id", "index"),)
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    audio_id: Mapped[str] = mapped_column(ForeignKey("audio_assets.id", ondelete="CASCADE"), index=True)
+    index: Mapped[int] = mapped_column(Integer)
+    size: Mapped[int] = mapped_column(Integer)
+    sha256: Mapped[str] = mapped_column(String(64))
+
+
+class AuditEvent(Base):
+    """Append-only. UPDATE and DELETE are rejected by database triggers (see audit.py)."""
+    __tablename__ = "audit_events"
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, index=True)
+    user_id: Mapped[str | None] = mapped_column(String(36), index=True, nullable=True)
+    user_email: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    role: Mapped[str | None] = mapped_column(String(20), nullable=True)
+    action: Mapped[str] = mapped_column(String(40), index=True)
+    object_type: Mapped[str] = mapped_column(String(40))
+    object_id: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    source_ip: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    detail: Mapped[dict | None] = mapped_column(JSON, nullable=True)
