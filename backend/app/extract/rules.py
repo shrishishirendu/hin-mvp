@@ -14,9 +14,9 @@ GLOSSARY_KIND = {"medicine": "medicine", "condition": "condition", "symptom": "s
                  "test": "investigation", "procedure": "procedure"}
 
 NEG_CUE = re.compile(r"\b(?:no|not|denies|denied|without|never|negative for|free of|nil)\b(?!,)|n't\b", re.I)
-SCOPE_BREAK = re.compile(r"\b(?:but|however|although|though|except)\b", re.I)
-UNCERTAIN = re.compile(r"\b(?:maybe|possibly|possible|might|perhaps|probably|unsure|query|likely|could be|not sure|"
-                       r"can't be (?:certain|sure)|cannot be (?:certain|sure)|not certain)\b", re.I)
+SCOPE_BREAK = re.compile(r"\b(?:but|however|although|though|except|maybe|possibly|perhaps|probably|sometimes|apart from)\b", re.I)
+HEDGE = re.compile(r"\b(?:maybe|possibly|possible|might|perhaps|probably|query|likely|could be|questionable)\b", re.I)
+DOUBT_AFTER = re.compile(r"\b(?:not sure|unsure|can't be (?:certain|sure)|cannot be (?:certain|sure)|not certain|i think)\b", re.I)
 HISTORICAL = re.compile(r"\b(?:(?:19|20)\d{2}|back in|years? ago|months? ago|previously|history of|in the past|used to|"
                         r"last year|as a child|years back)\b", re.I)
 HYPOTHETICAL = re.compile(r"^\W*if\b|\bif (?:you|they|he|she|it gets|there is|there's)\b|\b(?:in case|should you|unless)\b", re.I)
@@ -33,6 +33,7 @@ MED_STOP = {"taking", "take", "takes", "took", "on", "the", "of", "and", "your",
 
 VITALS = [
     ("Blood pressure", re.compile(rf"\b(?:blood pressure|BP)\b[^.?!]*?\b({NUM})\s*(?:/|over)\s*({NUM})(\s*(?:mm ?Hg|millimetres of mercury))?", re.I)),
+    ("Blood pressure (unclear)", re.compile(rf"\b(?:blood pressure|BP)\b[^.?!]*?\b({NUM}(?:\s+\w+){{1,2}}?\s+over\s+{NUM})()", re.I)),
     ("Temperature", re.compile(rf"\b(?:temperature|temp)\b[^.?!]*?\b({NUM})(\s*(?:degrees(?: celsius| C)?|°\s*C?))?", re.I)),
     ("Oxygen saturation", re.compile(rf"\b(?:oxygen saturations?|O2 sats?|sats|saturations?|SpO2)\b[^.?!]*?\b({NUM})(\s*(?:%|percent|per cent))?", re.I)),
     ("Heart rate", re.compile(rf"\b(?:heart rate|pulse)\b[^.?!]*?\b({NUM})(\s*(?:beats (?:per|a) minute|bpm))?", re.I)),
@@ -79,6 +80,40 @@ def _sentences(text: str) -> list[tuple[int, str]]:
             out.append((start, part))
         pos = start + len(part)
     return out
+
+
+def utterances(segments: list[dict]) -> list[dict]:
+    """Speech engines cut lines mid-sentence ("I'd like you to have a chest x-ray" / "and a full blood count and CRP.").
+    Consecutive lines from one speaker are read together until a sentence ends; items still point at a single line."""
+    out: list[dict] = []
+    for seg in segments:
+        if seg.get("unclear"):
+            out.append(None)
+            continue
+        last = out[-1] if out else None
+        if last and last["speaker"] == seg["speaker"] and not re.search(r"[.?!]\W*$", last["text"]):
+            start = len(last["text"]) + 1
+            last["text"] += " " + seg["text"]
+        else:
+            last, start = {"id": seg["id"], "speaker": seg["speaker"], "text": seg["text"], "parts": []}, 0
+            out.append(last)
+        last["parts"].append((start, start + len(seg["text"]), seg["id"]))
+    return [u for u in out if u is not None]
+
+
+def place(item: Item, utt: dict, offset: int) -> Item | None:
+    """Point an item found in a joined utterance at the one line its quote starts in, trimming the quote to that line."""
+    at = utt["text"].find(item.source_text, offset)
+    if at < 0:
+        at = utt["text"].find(item.source_text)
+    if at < 0:
+        return None
+    for start, end, seg_id in utt["parts"]:
+        if start <= at < end:
+            item.segment_id = seg_id
+            item.source_text = utt["text"][at:min(at + len(item.source_text), end)].strip(" ,")
+            return item
+    return None
 
 
 class Index:
@@ -170,12 +205,11 @@ class RuleExtractor:
         items: list[Item] = []
         from_questions: list[Item] = []
         recent_tests: list[tuple[int, str]] = []
-        for i, seg in enumerate(segments):
-            if seg.get("unclear"):
-                continue
+        utts = utterances(segments)
+        for i, seg in enumerate(utts):
             text = seg["text"]
-            nxt = next((s for s in segments[i + 1:] if not s.get("unclear")), None)
-            prev = segments[i - 1]["text"] if i else ""
+            nxt = utts[i + 1] if i + 1 < len(utts) else None
+            prev = utts[i - 1]["text"] if i else ""
             allergy_ctx = bool(ALLERGY.search(text) or ALLERGY.search(prev))
             reactions = [m.group(1).lower() for m in REACTION.finditer(text)] if allergy_ctx else []
             for start, sent in _sentences(text):
@@ -184,17 +218,18 @@ class RuleExtractor:
                 if question and nxt is not None:
                     answer = "yes" if YES.search(nxt["text"]) else "no" if NO.search(nxt["text"]) else None
                 hypothetical = bool(HYPOTHETICAL.search(sent))
-                uncertain = bool(UNCERTAIN.search(sent))
+                uncertain = None  # decided per item: a hedge just before it, or doubt voiced after it
                 historical = bool(HISTORICAL.search(sent))
                 if not hypothetical and (not question or answer):
-                    for hit in self._findings(index, seg, sent, start, allergy_ctx, reactions, uncertain, historical):
+                    hits = [place(h, seg, start) for h in self._findings(index, seg, sent, start, allergy_ctx, reactions, uncertain, historical)]
+                    for hit in [h for h in hits if h]:
                         if question and answer == "no":
                             hit.negated = True
                         (from_questions if question else items).append(hit)
                         if hit.type == "investigation":
                             recent_tests.append((i, hit.text))
-                action = self._action(seg, sent, start, roles, [t for j, t in recent_tests if i - j <= 3])
-                if action:
+                action = self._action(seg, sent, start, roles, [t for j, t in recent_tests if i - j <= 5])
+                if action and place(action, seg, start):
                     items.append(action)
         # An answer outranks the question it answers: keep a question's item only when no answer gave the same one.
         said = {(it.type, it.text.lower()) for it in items}
@@ -214,8 +249,12 @@ class RuleExtractor:
             said = sent[s:e]
             if allergy_ctx and kind == "symptom" and said.lower() in reactions:
                 continue
+            negated = _negated(sent, s)
+            hedge = HEDGE.search(sent[max(0, s - 40):s])
+            uncertain = bool(hedge and not NEG_CUE.search(sent[max(0, s - 40):s][hedge.end():])) or \
+                (not negated and bool(DOUBT_AFTER.search(sent[e:])))
             it = Item(kind="finding", type=kind, text=term, source_text=said, segment_id=seg["id"],
-                      negated=_negated(sent, s), uncertain=uncertain, historical=historical)
+                      negated=negated, uncertain=uncertain, historical=historical)
             if kind == "medicine":
                 if allergy_ctx:
                     it.type = "allergy"
@@ -244,17 +283,27 @@ class RuleExtractor:
             src_start = m.start(1) + m.group(1).find(name)
             out.append(Item(kind="finding", type="medicine", text=name, source_text=sent[src_start:m.end()], segment_id=seg["id"],
                             confidence=0.5, dose=f"{fmt(amount)} {m.group(3)}", detail="name not in the glossary"))
+        found = set()
         for label, rx in VITALS:
             for m in rx.finditer(sent):
+                if label.endswith("(unclear)"):
+                    if "Blood pressure" in found:
+                        continue
+                    # The numbers around "over" did not read cleanly ("140 to over 88"): keep the words as said, for review.
+                    out.append(Item(kind="finding", type="vital", text="Blood pressure", source_text=m.group(0), segment_id=seg["id"],
+                                    value=m.group(1), unit_missing=True, confidence=0.4, detail="value not clearly heard"))
+                    continue
                 nums = [parse_number(g) for g in m.groups()[:-1]]
                 if any(n is None for n in nums):
                     continue
+                found.add(label)
                 unit = (m.groups()[-1] or "").strip() or None
                 out.append(Item(kind="finding", type="vital", text=label, source_text=m.group(0), segment_id=seg["id"],
                                 value="/".join(fmt(n) for n in nums), unit=unit, unit_missing=unit is None))
         return out
 
     def _action(self, seg, sent, offset, roles, recent_tests) -> Item | None:
+        cue = ACTION_SELF.search(sent) or ACTION_JOINT.search(sent) or ACTION_PATIENT.search(sent)
         if ACTION_SELF.search(sent):
             owner = roles.get(seg["speaker"], NOT_STATED)
         elif ACTION_JOINT.search(sent):
@@ -277,5 +326,7 @@ class RuleExtractor:
                 due = m.group(1).lower()
             elif parse_number(m.group(2)) is not None:
                 due = f"{fmt(parse_number(m.group(2)))} {m.group(3).lower()}"
-        return Item(kind="action", type="action", text=label[:300], source_text=sent.strip(), segment_id=seg["id"],
+        # Quote from the words that make it an action ("I'd like you to ..."), so it links to the line where they were said.
+        quote = sent[sent.rfind(" ", 0, cue.start()) + 1 if HYPOTHETICAL.search(sent[:cue.start()]) is None else 0:].strip()
+        return Item(kind="action", type="action", text=label[:300], source_text=quote, segment_id=seg["id"],
                     confidence=0.8, owner=owner, due=due)

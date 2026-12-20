@@ -297,3 +297,23 @@ def test_rule_extractor_reads_spoken_numbers():
     r = RuleExtractor().extract(segs, {}, list(file_glossary()[1]))
     vals = {i.text: (i.value, i.unit) for i in r.items}
     assert vals["Blood pressure"] == ("142/88", None) and vals["Temperature"] == ("36.9", "degrees")
+
+
+def test_real_speech_engine_output_of_the_sample_consult():
+    """What faster-whisper base.en made of the sample consult on staging: lines cut mid-sentence and misheard numbers."""
+    from pathlib import Path
+    from app.knowledge import file_glossary
+    rows = Path(__file__).with_name("fixtures").joinpath("gp_visit_whisper_base_en.psv").read_text().splitlines()
+    segs = [{"id": f"s{i}", "speaker": r.split("|")[0], "text": r.split("|", 1)[1], "unclear": False} for i, r in enumerate(rows)]
+    items = RuleExtractor().extract(segs, {}, list(file_glossary()[1])).items
+    for it in items:
+        assert it.source_text in segs[int(it.segment_id[1:])]["text"]
+    got = {(it.text, it.negated, it.uncertain) for it in items if it.kind == "finding"}
+    assert ("chest pain", True, False) in got and ("dyspnoea", False, True) in got
+    bp = next(it for it in items if it.text == "Blood pressure")
+    assert bp.value == "140 to over 88" and bp.confidence < 0.7  # misheard, so it goes for review rather than being guessed
+    # "I'd like you to have a chest x-ray" / "and a full blood count and CRP." are read as one sentence.
+    first = next(it for it in items if it.kind == "action")
+    assert first.text == "Have a chest x-ray and a full blood count and CRP" and first.segment_id == "s23"
+    them = next(it for it in items if it.due == "this week")
+    assert "full blood count" in them.text and them.owner == "Patient"
