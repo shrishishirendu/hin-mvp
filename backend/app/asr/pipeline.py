@@ -126,6 +126,7 @@ class Worker:
     def __init__(self, db_factory, interval: float = 2.0):
         self.db_factory, self.interval = db_factory, interval
         self._stop = threading.Event()
+        self._swept = 0.0
         self._thread = threading.Thread(target=self._loop, name="transcription-worker", daemon=True)
 
     def start(self):
@@ -140,6 +141,12 @@ class Worker:
         while not self._stop.is_set():
             try:
                 ran = process_pending(self.db_factory, limit=1) + extraction.process_pending(self.db_factory, limit=1)
+                if time.monotonic() - self._swept > 30:  # escalate unacknowledged alerts (ESC-02)
+                    self._swept = time.monotonic()
+                    from ..escalation.service import sweep
+                    with self.db_factory() as db:
+                        if sweep(db):
+                            db.commit()
                 if ran == 0:
                     self._stop.wait(self.interval)
             except Exception:  # noqa: BLE001 - keep the worker alive

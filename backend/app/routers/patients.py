@@ -12,6 +12,7 @@ from ..access import get_session_for, visible_sessions_query
 from ..db import get_db
 from ..models import (Observation, Patient, PatientFact, PatientFactEvent, PatientMatch, RecordingSession, Report, ReportStatus,
                       Role, User, utcnow)
+from ..escalation import service as alerts
 from ..monitoring import rules as monitor
 from ..profile import matching, readings, service, sync
 from ..report import service as reports
@@ -211,10 +212,12 @@ def add_reading(patient_id: str, body: ReadingIn, request: Request, db: Session 
                     verified_at=utcnow() if body.source == "clinician_verified" else None)
     db.add(o)
     db.flush()
+    red, guidance = alerts.on_reading(db, o)
     flags = monitor.evaluate(db, p.id)
-    audit.record(db, request, user, "create", "reading", o.id, {"patient_id": p.id, "code": o.code, "source": o.source, "flags": len(flags)})
+    audit.record(db, request, user, "create", "reading", o.id, {"patient_id": p.id, "code": o.code, "source": o.source, "flags": len(flags),
+                                                                 "red_flag": bool(red)})
     db.commit()
-    return {"id": o.id, "new_flags": len(flags)}
+    return {"id": o.id, "new_flags": len(flags), "alert_id": red.id if red else None, "emergency": guidance}
 
 
 @router.post("/patients/{patient_id}/readings/{reading_id}/verify")

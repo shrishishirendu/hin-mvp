@@ -209,3 +209,11 @@ svg.trend .ring { fill: none; stroke: #b42318; stroke-width: 1.6; }
 ul.rules { list-style: none; padding: 0; margin: 0; }
 ul.rules > li { padding: 10px 0; border-top: 1px solid var(--line); display: grid; gap: 4px; }
 textarea { font: inherit; padding: 8px 10px; border: 1px solid var(--line); border-radius: 6px; min-height: 60px; }
+/* Sprint 7: alerts and emergency guidance */
+.badge { display: inline-block; min-width: 18px; padding: 0 6px; margin-left: 4px; border-radius: 99px; background: #e8eef1; color: #33444f; font-size: 11px; font-weight: 700; text-align: center; }
+.badge.hot { background: #c0392b; color: #fff; }
+.urgent-row td { background: #fff6f5; }
+.emergency { border: 2px solid #c0392b; background: #fff3f1; border-radius: 10px; padding: 14px 18px; margin: 16px 0; }
+.emergency .headline, p.emergency.headline { font-size: 20px; font-weight: 700; color: #8a1f12; margin: 4px 0 8px; }
+.emergency ul { margin: 4px 0 8px; padding-left: 20px; }
+.events { padding-left: 18px; margin: 6px 0; } .events li { margin: 3px 0; }

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { api, type ImportResult, type MonitoringState } from "../api";
+import EmergencyGuidance from "./EmergencyGuidance";
 import TrendChart from "./TrendChart";
 
 const when = (iso: string) => new Date(iso).toLocaleDateString(undefined, { day: "numeric", month: "short" });
@@ -16,15 +17,24 @@ export default function Monitoring({ patientId, canEdit, onChanged }: { patientI
   const open = m.deviations.filter((d) => d.status === "open");
   const evidence = new Set(open.flatMap((d) => d.evidence_ids));
 
+  const red = m.red_flag_alerts.filter((a) => a.status !== "closed");
   return (
     <div className="monitoring">
+      {red.map((a) => (
+        <div key={a.id} className="card deviation">
+          <div className="row between"><strong><span className="flag neg">urgent</span> {a.title}</strong><span className="small muted">{new Date(a.created_at).toLocaleString()}</span></div>
+          <p>{a.what_changed}</p>
+          <p className="small">Alert <Link to={`/alerts/${a.id}`}>{a.status}</Link>{a.assigned_to ? `, with ${a.assigned_to}` : ", waiting in the reviewers' queue"}{a.level === 2 ? " (escalated)" : ""}.</p>
+        </div>
+      ))}
       {open.map((d) => (
         <div key={d.id} className="card deviation">
           <div className="row between"><strong>Possible deviation: {d.rule?.name}</strong><span className="small muted">raised {new Date(d.created_at).toLocaleString()}</span></div>
           <p>{d.summary}</p>
           <p className="small">Readings from {when(d.first_at)} to {when(d.last_at)} are ringed on the chart. Rule: {d.rule?.description}.</p>
           <ul className="small limits">{d.limits.map((l) => <li key={l}>{l}</li>)}</ul>
-          <p className="small muted">This is a prompt to look, not a diagnosis. Alerts and who receives them come in the next stage.</p>
+          {d.alert && <p className="small">Alert <Link to={`/alerts/${d.alert.id}`}>{d.alert.status}</Link>{d.alert.assigned_to ? `, with ${d.alert.assigned_to}` : ", waiting in the reviewers' queue"}{d.alert.level === 2 ? " (escalated)" : ""}.</p>}
+          <p className="small muted">This is a prompt to look, not a diagnosis.</p>
         </div>
       ))}
       {m.measures.map((x) => (
@@ -113,11 +123,13 @@ function Importer({ patientId, onDone }: { patientId: string; onDone: () => void
               <tbody>{preview.rows.filter((r) => !r.ok).map((r) => <tr key={r.row}><td>{r.row}</td><td>{r.measure}</td><td>{r.value_text}</td><td>{r.taken_at}</td><td>{r.error}</td></tr>)}</tbody>
             </table>
           )}
+          {preview.red_flag_rows.length > 0 && <p className="small quality">Row{preview.red_flag_rows.length === 1 ? "" : "s"} {preview.red_flag_rows.join(", ")} {preview.red_flag_rows.length === 1 ? "is" : "are"} in the emergency range and will raise an urgent alert.</p>}
           {preview.rows.some((r) => r.ok && r.unit_assumed) && <p className="small quality">Some rows have no unit; they are added with the standard unit and marked.</p>}
           <div className="row end"><button className="primary" disabled={!preview.accepted} onClick={() => send(false)}>Add {preview.accepted} reading{preview.accepted === 1 ? "" : "s"}</button></div>
         </>
       )}
-      {done && <p className="small">Added {done.accepted} reading{done.accepted === 1 ? "" : "s"}.{done.new_flags ? ` ${done.new_flags} new possible deviation${done.new_flags === 1 ? "" : "s"}.` : ""}</p>}
+      {done && <p className="small">Added {done.accepted} reading{done.accepted === 1 ? "" : "s"}.{done.new_flags ? ` ${done.new_flags} new possible deviation${done.new_flags === 1 ? "" : "s"}.` : ""}{done.red_flags ? ` ${done.red_flags} urgent alert${done.red_flags === 1 ? "" : "s"} raised.` : ""}</p>}
+      {done?.emergency && <EmergencyGuidance g={done.emergency} forClinician />}
       {error && <p className="error">{error}</p>}
     </div>
   );

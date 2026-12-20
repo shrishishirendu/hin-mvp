@@ -9,7 +9,8 @@ from sqlalchemy.orm import Session
 
 from .. import audit
 from ..db import get_db
-from ..models import Deviation, MonitorRule, Observation, Role, User, utcnow
+from ..models import Alert, Deviation, MonitorRule, Observation, Role, User, utcnow
+from ..escalation import service as alerts
 from ..monitoring import baseline, importer, quality, rules
 from ..monitoring.quality import aware
 from ..profile import readings as codes
@@ -29,11 +30,11 @@ def rule_out(r: MonitorRule, names: dict) -> dict:
             "consecutive": r.consecutive, "within_days": r.within_days, "patient_id": r.patient_id, "rationale": r.rationale,
             "status": r.status, "description": rules.describe(r), "created_by": names.get(r.created_by_id), "created_at": r.created_at,
             "decided_by": names.get(r.decided_by_id or ""), "decided_at": r.decided_at, "decision_note": r.decision_note,
-            "retired_at": r.retired_at}
+            "retired_at": r.retired_at, "urgency": r.urgency or "routine"}
 
 
-def dev_out(d: Deviation, rule: MonitorRule | None) -> dict:
-    return {"id": d.id, "code": d.code, "status": d.status, "summary": d.summary, "evidence_ids": d.evidence_ids, "baseline": d.baseline,
+def dev_out(d: Deviation, rule: MonitorRule | None, alert: dict | None = None) -> dict:
+    return {"alert": alert, "id": d.id, "code": d.code, "status": d.status, "summary": d.summary, "evidence_ids": d.evidence_ids, "baseline": d.baseline,
             "limits": d.limits, "first_at": d.first_at, "last_at": d.last_at, "created_at": d.created_at, "cleared_at": d.cleared_at,
             "rule": {"id": rule.id, "name": rule.name, "description": rules.describe(rule), "status": rule.status} if rule else None}
 
@@ -61,9 +62,16 @@ def monitoring(patient_id: str, request: Request, db: Session = Depends(get_db),
         })
     devs = db.scalars(select(Deviation).where(Deviation.patient_id == p.id).order_by(Deviation.created_at.desc())).all()
     rule_map = {r.id: r for r in db.scalars(select(MonitorRule).where(MonitorRule.id.in_({d.rule_id for d in devs})))} if devs else {}
+    al = db.scalars(select(Alert).where(Alert.patient_id == p.id)).all()
+    names = _names(db, {a.assigned_to_id for a in al})
+    brief = lambda a: {"id": a.id, "status": a.status, "urgency": a.urgency, "assigned_to": names.get(a.assigned_to_id or ""),  # noqa: E731
+                       "level": a.level, "outcome": a.outcome, "title": a.title, "kind": a.kind, "created_at": a.created_at,
+                       "what_changed": a.what_changed}
+    by_dev = {a.deviation_id: brief(a) for a in al if a.deviation_id}
     audit.record(db, request, user, "view", "monitoring", p.id)
     db.commit()
-    return {"patient_id": p.id, "measures": measures, "deviations": [dev_out(d, rule_map.get(d.rule_id)) for d in devs],
+    return {"patient_id": p.id, "measures": measures, "deviations": [dev_out(d, rule_map.get(d.rule_id), by_dev.get(d.id)) for d in devs],
+            "red_flag_alerts": [brief(a) for a in sorted(al, key=lambda a: a.created_at, reverse=True) if a.kind == "red_flag"],
             "windows": {"recent_days": baseline.RECENT.days, "baseline_days": [baseline.RECENT.days + 1, baseline.BASELINE_FROM.days]}}
 
 
@@ -92,20 +100,28 @@ def import_readings(patient_id: str, body: ImportIn, request: Request, db: Sessi
             r.update(ok=False, error="Already recorded", duplicate=True)
     accepted = [r for r in rows if r["ok"]]
     new_flags = []
+    red = []
     if not body.dry_run and accepted:
         for r in accepted:
-            db.add(Observation(patient_id=p.id, code=r["code"], value=r["value"], value2=r["value2"], unit=codes.CODES[r["code"]]["unit"],
+            o = Observation(patient_id=p.id, code=r["code"], value=r["value"], value2=r["value2"], unit=codes.CODES[r["code"]]["unit"],
                                unit_assumed=r["unit_assumed"], observed_at=r["observed_at"], source=body.source,
-                               device=(body.device or "").strip() or None, note="Imported from file", entered_by_id=user.id))
-        db.flush()
+                               device=(body.device or "").strip() or None, note="Imported from file", entered_by_id=user.id)
+            db.add(o)
+            db.flush()
+            a, _ = alerts.on_reading(db, o)
+            if a:
+                red.append(a)
         new_flags = rules.evaluate(db, p.id)
         audit.record(db, request, user, "create", "reading_import", p.id,
-                     {"accepted": len(accepted), "rejected": len(rows) - len(accepted), "source": body.source, "flags": len(new_flags)})
+                     {"accepted": len(accepted), "rejected": len(rows) - len(accepted), "source": body.source, "flags": len(new_flags),
+                      "red_flags": len(red)})
         db.commit()
     for r in rows:
         if "observed_at" in r:
             r["observed_at"] = r["observed_at"].isoformat()
-    return {"dry_run": body.dry_run, "accepted": len(accepted), "rejected": len(rows) - len(accepted), "rows": rows, "new_flags": len(new_flags)}
+    return {"dry_run": body.dry_run, "accepted": len(accepted), "rejected": len(rows) - len(accepted), "rows": rows, "new_flags": len(new_flags),
+            "red_flags": len(red), "emergency": alerts.emergency.GUIDANCE if red else None,
+            "red_flag_rows": [r["row"] for r in rows if r["ok"] and alerts.emergency.check(r["code"], r["value"], r["value2"])]}
 
 
 # ---- rules (MON-03) --------------------------------------------------------------------------------------------------
@@ -121,6 +137,7 @@ class RuleIn(BaseModel):
     within_days: int = Field(default=14, ge=1, le=90)
     patient_id: str | None = None
     rationale: str = Field(min_length=10, max_length=500)
+    urgency: Literal["routine", "urgent"] = "routine"
 
     @model_validator(mode="after")
     def coherent(self):
@@ -195,11 +212,13 @@ def retire_rule(rule_id: str, body: Retire, request: Request, db: Session = Depe
     if r.status != "approved":
         raise HTTPException(status.HTTP_409_CONFLICT, "Only an approved rule is retired")
     r.status, r.retired_by_id, r.retired_at, r.decision_note = "retired", user.id, utcnow(), body.note.strip()
-    closed = 0
+    closed = []
     for d in db.scalars(select(Deviation).where(Deviation.rule_id == r.id, Deviation.status == "open")):
         d.status, d.cleared_at = "cleared", utcnow()
         d.limits = [*d.limits, "Cleared because its rule was retired"]
-        closed += 1
+        closed.append(d)
+    alerts.on_deviations(db, [], closed)
+    closed = len(closed)
     audit.record(db, request, user, "edit", "monitor_rule", r.id, {"state": "retired", "flags_closed": closed})
     db.commit()
     return rule_out(r, _names(db, {r.created_by_id, r.decided_by_id}))

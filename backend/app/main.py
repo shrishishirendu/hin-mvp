@@ -10,7 +10,7 @@ from .config import settings
 from .db import Base, SessionLocal, add_missing_columns, engine
 from .models import Role, User
 from .profile import demo as demo_patient
-from .routers import audio, audit_log, auth, extraction, glossary, monitoring, patients, reports, search, sessions, transcripts, users
+from .routers import alerts, audio, audit_log, auth, extraction, glossary, monitoring, patients, reports, search, sessions, transcripts, users
 from .security import hash_password
 
 log = logging.getLogger("hin")
@@ -61,9 +61,9 @@ async def lifespan(_: FastAPI):
 
 
 def create_app(with_lifespan: bool = True) -> FastAPI:
-    app = FastAPI(lifespan=lifespan if with_lifespan else None, title="Healthcare Intelligence Network API", version="0.6.0",
+    app = FastAPI(lifespan=lifespan if with_lifespan else None, title="Healthcare Intelligence Network API", version="0.7.0",
                   description="MVP: consented recording, transcription and source-linked reports. Synthetic data only.")
-    for r in (auth.router, users.router, sessions.router, audio.router, transcripts.router, extraction.router, reports.router, patients.router, monitoring.router, search.router, glossary.router, audit_log.router):
+    for r in (auth.router, users.router, sessions.router, audio.router, transcripts.router, extraction.router, reports.router, patients.router, monitoring.router, alerts.router, search.router, glossary.router, audit_log.router):
         app.include_router(r)
 
     @app.get("/api/health")
