@@ -12,7 +12,13 @@ type Props = {
   focus?: Focus;
   onSaved?: () => void;
   onSegments?: (segments: Segment[]) => void;
+  approval?: string | null;
 };
+
+export function AiLabel({ approval }: { approval?: string | null }) {
+  return approval ? <span className="label-approved" title="Checked and approved by a clinical reviewer">{approval}</span>
+    : <span className="label-ai" title="Produced by software and not yet approved by a reviewer">AI draft</span>;
+}
 
 type Range = { start: number; end: number; cls: string; title?: string };
 
@@ -55,7 +61,7 @@ function rangesFor(seg: Segment, low: number, items: ClinicalItem[], focusId?: s
 
 const speakerNumber = (label: string) => label.replace(/^S/, "");
 
-export default function Transcript({ session, canEdit, canMapSpeakers, currentTime, onSeek, onStatusChange, items = [], focus, onSaved, onSegments }: Props) {
+export default function Transcript({ session, canEdit, canMapSpeakers, currentTime, onSeek, onStatusChange, items = [], focus, onSaved, onSegments, approval }: Props) {
   const listRef = useRef<HTMLOListElement | null>(null);
   const [state, setState] = useState<TranscriptState | null>(null);
   const [viewVersion, setViewVersion] = useState<number | null>(null);
@@ -158,7 +164,7 @@ export default function Transcript({ session, canEdit, canMapSpeakers, currentTi
   return (
     <div className="card transcript">
       <div className="row between">
-        <h3>Transcript</h3>
+        <h3>Transcript <AiLabel approval={approval} /></h3>
         <label className="inline small">Version
           <select value={t.version} onChange={(e) => { const v = Number(e.target.value); setViewVersion(v === state.latest_version ? null : v); setEditing(null); }}>
             {state.versions.map((v) => <option key={v.version} value={v.version}>

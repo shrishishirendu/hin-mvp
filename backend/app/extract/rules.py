@@ -49,7 +49,7 @@ ACTION_LEAD = re.compile(r"^(?:okay,?\s*|so,?\s*|and\s+|right,?\s*)*(?:given [^,
                          r"i'm going to|i am going to)\s+", re.I)
 DUE = re.compile(rf"\b(?:(today|tomorrow|this week|next week|this month|next month|by the end of the week)|"
                  rf"(?:in|within|for|after) (?:the next )?({NUM}) (days?|weeks?|months?))\b", re.I)
-PRONOUN = re.compile(r"\b(?:them|those|these|it)\b", re.I)
+PRONOUN = re.compile(r"\b(?:them|those|these)\b", re.I)
 
 DEPT_CUES = {
     "Cardiology": r"cardio|echo|ecg|palpitation|heart failure|atrial|angina|stent",

@@ -252,3 +252,38 @@ class ClinicalItem(Base):
     confirmed: Mapped[bool] = mapped_column(default=False)
     confirmed_by_id: Mapped[str | None] = mapped_column(ForeignKey("users.id"), nullable=True)
     confirmed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, onupdate=utcnow)
+
+
+class ReportStatus(str, enum.Enum):
+    draft = "draft"
+    in_review = "in_review"
+    approved = "approved"
+    superseded = "superseded"  # an approved report replaced by an approved amendment
+
+
+class Report(Base):
+    """A date-wise interaction report (RPT-01..03). Revision 1 is the first draft; an amendment to an approved report
+    is a new revision with a reason. sections is a list of {key, title, bullets: [{id, text, sources: [{segment_id, start}],
+    edited}]}; every bullet has at least one source line (RPT-02)."""
+    __tablename__ = "reports"
+    __table_args__ = (UniqueConstraint("session_id", "revision"),)
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    session_id: Mapped[str] = mapped_column(ForeignKey("recording_sessions.id", ondelete="CASCADE"), index=True)
+    revision: Mapped[int] = mapped_column(Integer)
+    status: Mapped[ReportStatus] = mapped_column(Enum(ReportStatus, native_enum=False, length=32), default=ReportStatus.draft)
+    extraction_id: Mapped[str | None] = mapped_column(String(36), nullable=True)
+    transcript_version: Mapped[int] = mapped_column(Integer)
+    engine: Mapped[str] = mapped_column(String(80))
+    sections: Mapped[list] = mapped_column(JSON)
+    dropped: Mapped[int] = mapped_column(Integer, default=0)  # generated sentences with no source, left out
+    generated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    amendment_of_id: Mapped[str | None] = mapped_column(String(36), nullable=True)
+    amendment_reason: Mapped[str | None] = mapped_column(String(500), nullable=True)
+    created_by_id: Mapped[str | None] = mapped_column(ForeignKey("users.id"), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, onupdate=utcnow)
+    submitted_by_id: Mapped[str | None] = mapped_column(ForeignKey("users.id"), nullable=True)
+    submitted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    approved_by_id: Mapped[str | None] = mapped_column(ForeignKey("users.id"), nullable=True)
+    approved_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
