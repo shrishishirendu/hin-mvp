@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Link, useParams } from "react-router-dom";
-import { api, STATUS_LABELS, type Session, type Vocab } from "../api";
+import { api, STATUS_LABELS, type ClinicalItem, type Focus, type Segment, type Session, type Vocab } from "../api";
 import { useAuth } from "../auth";
 import Recorder from "../components/Recorder";
 import Uploader from "../components/Uploader";
 import Transcript from "../components/Transcript";
+import ClinicalContext from "../components/ClinicalContext";
 
 export default function SessionDetail() {
   const { id = "" } = useParams();
@@ -17,6 +18,10 @@ export default function SessionDetail() {
   const [error, setError] = useState("");
   const [currentTime, setCurrentTime] = useState(0);
   const [withdrawing, setWithdrawing] = useState<string | null>(null);
+  const [items, setItems] = useState<ClinicalItem[]>([]);
+  const [focus, setFocus] = useState<Focus>(null);
+  const [reloadKey, setReloadKey] = useState(0);
+  const segments = useRef<Segment[]>([]);
   const audioEl = useRef<HTMLAudioElement | null>(null);
   const pendingSeek = useRef<number | null>(null);
 
@@ -43,6 +48,13 @@ export default function SessionDetail() {
     const el = audioEl.current;
     if (el && pendingSeek.current !== null) { el.currentTime = pendingSeek.current; pendingSeek.current = null; void el.play(); }
   };
+  const onSegments = useCallback((segs: Segment[]) => { segments.current = segs; }, []);
+  const focusItem = useCallback((f: Focus) => {
+    setFocus(f);
+    const seg = f && segments.current.find((x) => x.id === f.segment_id);
+    if (seg) seek(seg.start);
+  }, [seek]);
+  const bump = useCallback(() => setReloadKey((k) => k + 1), []);
   const withdraw = async (pid: string) => {
     setError("");
     try {
@@ -132,8 +144,13 @@ export default function SessionDetail() {
         </div>
       )}
       {s.audio?.completed_at && hasTranscriptStage && (
-        <Transcript session={s} canEdit={user?.role === "clinician" || user?.role === "reviewer"} canMapSpeakers={isClinician}
-          currentTime={currentTime} onSeek={seek} onStatusChange={load} />
+        <div className={s.status === "processing" ? "" : "workspace"}>
+          <Transcript session={s} canEdit={user?.role === "clinician" || user?.role === "reviewer"} canMapSpeakers={isClinician}
+            currentTime={currentTime} onSeek={seek} onStatusChange={load} items={items} focus={focus}
+            onSaved={bump} onSegments={onSegments} />
+          {s.status !== "processing" && <ClinicalContext session={s} canEdit={user?.role === "clinician" || user?.role === "reviewer"}
+            isClinician={isClinician} reloadKey={reloadKey} focus={focus} onFocus={focusItem} onMetadataChange={load} onItems={setItems} />}
+        </div>
       )}
       {error && <p className="error">{error}</p>}
     </section>

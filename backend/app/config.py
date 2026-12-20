@@ -36,6 +36,12 @@ class Settings:
     speaker_model: str | None = field(default_factory=lambda: os.getenv("HIN_SPEAKER_MODEL"))
     # Words the engine is less sure of than this are highlighted for review (TRN-02).
     low_confidence: float = field(default_factory=lambda: float(os.getenv("HIN_LOW_CONFIDENCE", "0.6")))
+    # Clinical context extraction (CTX-01..05). "auto" uses Claude when ANTHROPIC_API_KEY is set, else the rule-based extractor.
+    extract_engine: str = field(default_factory=lambda: os.getenv("HIN_EXTRACT_ENGINE", "auto"))
+    claude_model: str = field(default_factory=lambda: os.getenv("HIN_CLAUDE_MODEL", "claude-opus-5-5"))
+    claude_effort: str = field(default_factory=lambda: os.getenv("HIN_CLAUDE_EFFORT", "medium"))
+    # Extracted items less certain than this go on the review list (CTX-05).
+    review_confidence: float = field(default_factory=lambda: float(os.getenv("HIN_REVIEW_CONFIDENCE", "0.7")))
     # Background transcription worker; tests run jobs directly instead.
     run_worker: bool = field(default_factory=lambda: os.getenv("HIN_RUN_WORKER", "1") == "1")
 

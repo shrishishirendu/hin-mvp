@@ -111,3 +111,25 @@ export async function putChunk(sessionId: string, index: number, data: Blob, sig
     }
   }
 }
+
+export type ClinicalItem = {
+  id: string; kind: "finding" | "action"; type: string; text: string; source_text: string; segment_id: string;
+  value: string | null; unit: string | null; unit_missing: boolean; dose: string | null; frequency: string | null;
+  detail: string | null; negated: boolean; uncertain: boolean; historical: boolean; confidence: number;
+  in_glossary: boolean | null; review_status: "none" | "open" | "confirmed" | "corrected" | "rejected";
+  review_reasons: string[]; corrected_text: string | null; reviewed_by: string | null; reviewed_at: string | null;
+  owner: string | null; due: string | null; edited: boolean; confirmed: boolean; confirmed_by: string | null; confirmed_at: string | null;
+};
+export type ExtractionState = {
+  job: null | { id: string; status: "queued" | "running" | "done" | "failed"; error: string | null; engine: string | null;
+    transcript_version: number; created_at: string; finished_at: string | null };
+  extraction: null | { id: string; engine: string; transcript_version: number; glossary_version: string; finished_at: string;
+    dropped: number; stale: boolean };
+  latest_transcript_version: number | null;
+  findings: ClinicalItem[];
+  actions: ClinicalItem[];
+  open_review: number;
+  suggestion: null | { department: string; interaction_type: string; confidence: number; reason: string; decided: null | "accepted" | "kept" };
+  metadata: { department: string; interaction_type: string };
+};
+export type Focus = { segment_id: string; source_text: string; id: string } | null;
