@@ -409,6 +409,7 @@ class MonitorRule(Base):
     decision_note: Mapped[str | None] = mapped_column(String(300), nullable=True)
     retired_by_id: Mapped[str | None] = mapped_column(ForeignKey("users.id"), nullable=True)
     retired_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    urgency: Mapped[str | None] = mapped_column(String(10), nullable=True, default="routine")  # routine, urgent (ESC-02)
 
 
 class Deviation(Base):
@@ -428,3 +429,74 @@ class Deviation(Base):
     last_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
     cleared_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+
+class AlertPathway(Base):
+    """Who receives alerts of one urgency, and who gets them if nobody acknowledges in time (ESC-02).
+    An admin or privacy officer writes it; it routes nothing until a clinical reviewer approves it. Approved pathways are
+    never edited, only retired, so every alert names the exact pathway that routed it."""
+    __tablename__ = "alert_pathways"
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    name: Mapped[str] = mapped_column(String(120))
+    urgency: Mapped[str] = mapped_column(String(10))  # routine, urgent
+    first: Mapped[str] = mapped_column(String(20))  # "treating_clinician" or "user"
+    first_user_id: Mapped[str | None] = mapped_column(ForeignKey("users.id"), nullable=True)
+    ack_minutes: Mapped[int] = mapped_column(Integer)
+    escalate_to_id: Mapped[str] = mapped_column(ForeignKey("users.id"))
+    rationale: Mapped[str] = mapped_column(String(500))
+    status: Mapped[str] = mapped_column(String(12), default="draft")  # draft, approved, rejected, retired
+    created_by_id: Mapped[str] = mapped_column(ForeignKey("users.id"))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    decided_by_id: Mapped[str | None] = mapped_column(ForeignKey("users.id"), nullable=True)
+    decided_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    decision_note: Mapped[str | None] = mapped_column(String(300), nullable=True)
+    retired_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+
+class Alert(Base):
+    """An alert sent to a person (ESC-01..03). It copies what changed, when, the evidence and its limits at the moment
+    it was raised, so what the recipient saw can be audited later even if readings change. It closes only when a person
+    records an outcome; a flag clearing by itself is noted but does not close it."""
+    __tablename__ = "alerts"
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    patient_id: Mapped[str] = mapped_column(ForeignKey("patients.id", ondelete="CASCADE"), index=True)
+    deviation_id: Mapped[str | None] = mapped_column(ForeignKey("deviations.id"), nullable=True, unique=True)
+    observation_id: Mapped[str | None] = mapped_column(ForeignKey("observations.id"), nullable=True, unique=True)
+    rule_id: Mapped[str | None] = mapped_column(ForeignKey("monitor_rules.id"), nullable=True, index=True)
+    pathway_id: Mapped[str | None] = mapped_column(ForeignKey("alert_pathways.id"), nullable=True)
+    kind: Mapped[str] = mapped_column(String(12))  # "deviation" or "red_flag"
+    urgency: Mapped[str] = mapped_column(String(10))
+    title: Mapped[str] = mapped_column(String(200))
+    what_changed: Mapped[str] = mapped_column(String(400))
+    evidence: Mapped[list] = mapped_column(JSON, default=list)
+    baseline: Mapped[dict | None] = mapped_column(JSON, nullable=True)
+    limits: Mapped[list] = mapped_column(JSON, default=list)
+    first_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    last_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    emergency_guidance: Mapped[bool] = mapped_column(default=False)
+    status: Mapped[str] = mapped_column(String(14), default="open")  # open, acknowledged, closed
+    level: Mapped[int] = mapped_column(Integer, default=1)  # 1 first recipient, 2 escalated
+    assigned_to_id: Mapped[str | None] = mapped_column(ForeignKey("users.id"), nullable=True, index=True)
+    routing_note: Mapped[str] = mapped_column(String(300))
+    ack_due_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    escalated_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    acknowledged_by_id: Mapped[str | None] = mapped_column(ForeignKey("users.id"), nullable=True)
+    acknowledged_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    outcome: Mapped[str | None] = mapped_column(String(30), nullable=True)
+    outcome_note: Mapped[str | None] = mapped_column(String(500), nullable=True)
+    closed_by_id: Mapped[str | None] = mapped_column(ForeignKey("users.id"), nullable=True)
+    closed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    flag_cleared_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+class AlertEvent(Base):
+    """Everything that happened to an alert, in order (ESC-03): raised, routed, escalated, acknowledged, closed."""
+    __tablename__ = "alert_events"
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    alert_id: Mapped[str] = mapped_column(ForeignKey("alerts.id", ondelete="CASCADE"), index=True)
+    kind: Mapped[str] = mapped_column(String(20))
+    by_id: Mapped[str | None] = mapped_column(ForeignKey("users.id"), nullable=True)
+    to_id: Mapped[str | None] = mapped_column(ForeignKey("users.id"), nullable=True)
+    note: Mapped[str | None] = mapped_column(String(500), nullable=True)
+    at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)

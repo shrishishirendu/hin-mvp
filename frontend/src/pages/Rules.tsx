@@ -4,7 +4,7 @@ import { useAuth } from "../auth";
 
 const CODES: Record<string, string> = { bp: "Blood pressure (mmHg)", hr: "Heart rate (bpm)", temp: "Temperature (°C)", spo2: "Oxygen saturation (%)",
   rr: "Respiratory rate (/min)", weight: "Weight (kg)", glucose: "Blood glucose (mmol/L)" };
-const EMPTY = { name: "", code: "bp", part: "systolic", kind: "above", amount: "", amount_unit: "value", consecutive: "2", within_days: "14", rationale: "" };
+const EMPTY = { name: "", code: "bp", part: "systolic", kind: "above", amount: "", amount_unit: "value", consecutive: "2", within_days: "14", rationale: "", urgency: "routine" };
 
 /** Deviation rules (MON-03): written by a clinician, approved by a reviewer, never edited once approved. */
 export default function Rules() {
@@ -34,7 +34,7 @@ export default function Rules() {
     <section>
       <div className="row between"><h2>Deviation rules</h2>
         {user?.role === "clinician" && !form && <button className="primary" onClick={() => setForm(EMPTY)}>Write a rule</button>}</div>
-      <p className="muted small">A reading can only be flagged by a rule a clinician wrote and a different person, a clinical reviewer, approved. Readings with a data-quality issue are never used. Approved rules are not edited: retire one and write a new one.</p>
+      <p className="muted small">Each flag sends an alert of the rule's urgency by the approved <a href="/pathways">pathway</a>. A reading can only be flagged by a rule a clinician wrote and a different person, a clinical reviewer, approved. Readings with a data-quality issue are never used. Approved rules are not edited: retire one and write a new one.</p>
       {form && (
         <form className="card" onSubmit={create}>
           <h3 className="tight">New rule</h3>
@@ -49,6 +49,8 @@ export default function Rules() {
             {["rise", "fall"].includes(form.kind) && <label>Amount in<select value={form.amount_unit} onChange={(e) => setForm({ ...form, amount_unit: e.target.value })}>
               <option value="value">The measure's unit</option><option value="percent">Percent</option></select></label>}
             <label>Readings in a row<input type="number" min="1" max="20" value={form.consecutive} onChange={(e) => setForm({ ...form, consecutive: e.target.value })} /></label>
+            <label>Alert urgency<select value={form.urgency} onChange={(e) => setForm({ ...form, urgency: e.target.value })}>
+              <option value="routine">Routine</option><option value="urgent">Urgent</option></select></label>
             <label>Within days<input type="number" min="1" max="90" value={form.within_days} onChange={(e) => setForm({ ...form, within_days: e.target.value })} /></label>
           </div>
           <label>Clinical rationale<textarea required minLength={10} value={form.rationale} onChange={(e) => setForm({ ...form, rationale: e.target.value })} /></label>
@@ -64,7 +66,7 @@ export default function Rules() {
             <h3 className="tight">{title}</h3>
             <ul className="rules">{rs.map((r) => (
               <li key={r.id}>
-                <div className="row between"><strong>{r.name}</strong><span className={`flag ${r.status === "approved" ? "ok" : r.status === "draft" ? "rev" : "hist"}`}>{r.status}</span></div>
+                <div className="row between"><strong>{r.name}</strong><span className="row"><span className={`flag ${r.urgency === "urgent" ? "neg" : "hist"}`}>{r.urgency}</span><span className={`flag ${r.status === "approved" ? "ok" : r.status === "draft" ? "rev" : "hist"}`}>{r.status}</span></span></div>
                 <div>{r.description}.</div>
                 <div className="small muted">“{r.rationale}” Written by {r.created_by}{r.decided_by ? `; ${r.status === "rejected" ? "rejected" : "approved"} by ${r.decided_by}` : ""}{r.decision_note ? `: ${r.decision_note}` : ""}{r.patient_id ? " · for one patient" : " · all patients"}</div>
                 {r.status === "draft" && user?.role === "reviewer" && (

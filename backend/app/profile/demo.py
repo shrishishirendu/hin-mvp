@@ -5,7 +5,7 @@ from datetime import date, datetime, timedelta, timezone
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from ..models import MonitorRule, Observation, Patient, PatientFact, User
+from ..models import AlertPathway, MonitorRule, Observation, Patient, PatientFact, User
 from . import sync
 
 DEMO_MRN = "SYN-100001"
@@ -13,6 +13,7 @@ DEMO_MRN = "SYN-100001"
 
 def seed(db: Session) -> None:
     seed_rule(db)
+    seed_pathways(db)
     if db.scalar(select(Patient.id).where(Patient.mrn == DEMO_MRN)):
         return
     clin = db.scalar(select(User).where(User.email == "clinician@hin.test"))
@@ -47,4 +48,21 @@ def seed_rule(db: Session) -> None:
     db.add(MonitorRule(name="Home BP persistently high", code="bp", part="systolic", kind="above", amount=150, amount_unit="value",
                        consecutive=2, within_days=14, rationale="Synthetic demo rule: two systolic readings of 150 mmHg or more "
                        "within two weeks should be looked at by the treating clinician.", status="draft", created_by_id=clin.id))
+    db.commit()
+
+
+def seed_pathways(db: Session) -> None:
+    """Two draft alert pathways for the demo, written by the demo privacy admin. They route nothing until a clinical
+    reviewer approves them (ESC-02)."""
+    admin = db.scalar(select(User).where(User.email == "admin@hin.test"))
+    rev = db.scalar(select(User).where(User.email == "reviewer@hin.test"))
+    if admin is None or rev is None or db.scalar(select(AlertPathway.id).where(AlertPathway.created_by_id == admin.id)):
+        return
+    db.add(AlertPathway(name="Routine monitoring alerts", urgency="routine", first="treating_clinician", ack_minutes=24 * 60,
+                        escalate_to_id=rev.id, rationale="Synthetic demo pathway: the treating clinician first; the clinical "
+                        "reviewer if not acknowledged within one working day.", status="draft", created_by_id=admin.id))
+    db.add(AlertPathway(name="Urgent alerts", urgency="urgent", first="treating_clinician", ack_minutes=15,
+                        escalate_to_id=rev.id, rationale="Synthetic demo pathway: emergency-range readings go to the treating "
+                        "clinician and escalate to the clinical reviewer after 15 minutes without acknowledgement.",
+                        status="draft", created_by_id=admin.id))
     db.commit()

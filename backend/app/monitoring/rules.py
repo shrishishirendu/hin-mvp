@@ -50,7 +50,7 @@ def evaluate(db: Session, patient_id: str, now: datetime | None = None) -> list[
     now = now or utcnow()
     rules = db.scalars(select(MonitorRule).where(MonitorRule.status == "approved",
                                                  or_(MonitorRule.patient_id.is_(None), MonitorRule.patient_id == patient_id))).all()
-    created = []
+    created, cleared = [], []
     series: dict[str, tuple] = {}
     for rule in rules:
         if rule.code not in series:
@@ -88,7 +88,10 @@ def evaluate(db: Session, patient_id: str, now: datetime | None = None) -> list[
             created.append(d)
         elif open_dev:
             open_dev.status, open_dev.cleared_at = "cleared", now
+            cleared.append(open_dev)
     db.flush()
+    from ..escalation import service as alerts  # alerts depend on monitoring, not the other way round
+    alerts.on_deviations(db, created, cleared, now)
     return created
 
 

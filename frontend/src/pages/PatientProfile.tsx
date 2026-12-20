@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { Link, useParams } from "react-router-dom";
 import { api, dob, patientName, sourceHref, STATUS_LABELS, type Fact, type PatientProfile as Profile, type Reading, type SourceRef,
-  type TimelineEntry } from "../api";
+  type TimelineEntry, type Guidance } from "../api";
+import EmergencyGuidance from "../components/EmergencyGuidance";
 import { useAuth } from "../auth";
 import Monitoring from "../components/Monitoring";
 
@@ -200,16 +201,18 @@ function Readings({ p, patientId, canEdit, onChanged }: { p: Profile; patientId:
   const local = () => { const d = new Date(); d.setSeconds(0, 0); return new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 16); };
   const [form, setForm] = useState({ code: "bp", value: "", value2: "", observed_at: local(), source: "patient_reported", device: "", note: "" });
   const [error, setError] = useState("");
+  const [alerted, setAlerted] = useState<{ alert_id: string | null; emergency: Guidance | null } | null>(null);
   const rows: Reading[] = p.readings.filter((r) => !code || r.code === code);
   const codes = [...new Set(p.readings.map((r) => r.code))];
 
   const add = async (e: FormEvent) => {
-    e.preventDefault(); setError("");
+    e.preventDefault(); setError(""); setAlerted(null);
     try {
-      await api(`/api/patients/${patientId}/readings`, { method: "POST", json: {
+      const res = await api<{ alert_id: string | null; emergency: Guidance | null }>(`/api/patients/${patientId}/readings`, { method: "POST", json: {
         code: form.code, value: Number(form.value), value2: p.codes[form.code].pair ? Number(form.value2) : null,
         observed_at: new Date(form.observed_at).toISOString(), source: form.source, device: form.device || null, note: form.note || null } });
       setAdding(false); setForm({ ...form, value: "", value2: "", device: "", note: "" }); onChanged();
+      if (res.emergency) setAlerted(res);
     } catch (err) { setError((err as Error).message); }
   };
   const verify = async (rid: string) => {
@@ -240,6 +243,10 @@ function Readings({ p, patientId, canEdit, onChanged }: { p: Profile; patientId:
           <div className="row end"><button type="button" className="link" onClick={() => setAdding(false)}>Cancel</button><button className="primary">Save reading</button></div>
         </form>
       )}
+      {alerted?.emergency && <>
+        <EmergencyGuidance g={alerted.emergency} forClinician />
+        {alerted.alert_id && <p className="small">An urgent alert was raised: <Link to={`/alerts/${alerted.alert_id}`}>open it</Link>.</p>}
+      </>}
       <table className="list plain readings">
         <thead><tr><th>Taken</th><th>Measure</th><th>Value</th><th>Source</th><th>From</th><th></th></tr></thead>
         <tbody>{rows.map((r) => (
