@@ -9,6 +9,7 @@ import SessionDetail from "./pages/SessionDetail";
 import AuditLog from "./pages/AuditLog";
 import Users from "./pages/Users";
 import Glossary from "./pages/Glossary";
+import Search from "./pages/Search";
 import "./styles.css";
 
 function Shell() {
@@ -22,6 +23,7 @@ function Shell() {
         <Link to={home} className="brand">HIN <span>Recorder</span></Link>
         <nav>
           {user.role !== "admin" && <NavLink to="/sessions">Sessions</NavLink>}
+          {user.role !== "admin" && <NavLink to="/search">Search</NavLink>}
           {user.role === "admin" && <NavLink to="/audit">Audit log</NavLink>}
           {user.role === "admin" && <NavLink to="/users">Users</NavLink>}
           <NavLink to="/glossary">Glossary</NavLink>
@@ -37,6 +39,7 @@ function Shell() {
           {user.role !== "admin" && <>
             <Route path="/sessions" element={<Sessions />} />
             <Route path="/sessions/:id" element={<SessionDetail />} />
+            <Route path="/search" element={<Search />} />
           </>}
           {user.role === "clinician" && <Route path="/sessions/new" element={<NewSession />} />}
           {user.role === "admin" && <>

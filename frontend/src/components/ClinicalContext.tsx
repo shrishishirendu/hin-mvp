@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { api, type ClinicalItem, type ExtractionState, type Focus, type Session } from "../api";
+import { AiLabel } from "./Transcript";
 
 type Props = {
   session: Session;
@@ -10,6 +11,8 @@ type Props = {
   onFocus: (f: Focus) => void;
   onMetadataChange: () => void;
   onItems: (items: ClinicalItem[]) => void;
+  approval?: string | null;
+  onChanged?: (key: string) => void;
 };
 
 const TYPE_ORDER = ["symptom", "condition", "finding", "vital", "medicine", "allergy", "investigation", "procedure"];
@@ -36,7 +39,7 @@ function Flags({ i }: { i: ClinicalItem }) {
   </>;
 }
 
-export default function ClinicalContext({ session, canEdit, isClinician, reloadKey, focus, onFocus, onMetadataChange, onItems }: Props) {
+export default function ClinicalContext({ session, canEdit, isClinician, reloadKey, focus, onFocus, onMetadataChange, onItems, approval, onChanged }: Props) {
   const [state, setState] = useState<ExtractionState | null>(null);
   const [tab, setTab] = useState<"findings" | "actions" | "review">("findings");
   const [editing, setEditing] = useState<string | null>(null);
@@ -49,6 +52,9 @@ export default function ClinicalContext({ session, canEdit, isClinician, reloadK
   const load = useCallback(async () => setState(await api<ExtractionState>(base)), [base]);
   useEffect(() => { load().catch((e) => setError(e.message)); }, [load, reloadKey]);
   useEffect(() => { onItems(state ? [...state.findings, ...state.actions] : []); }, [state, onItems]);
+  // Tell the report when the clinical context it is drafted from changes (a new run, or a review decision).
+  const changeKey = state ? `${state.extraction?.id ?? ""}:${state.open_review}:${state.findings.concat(state.actions).map((i) => i.review_status + i.confirmed + i.owner + i.due + i.text).join("|")}` : "";
+  useEffect(() => { if (changeKey) onChanged?.(changeKey); }, [changeKey, onChanged]);
   const working = state?.job?.status === "queued" || state?.job?.status === "running";
   useEffect(() => {
     if (!working) return;
@@ -94,7 +100,7 @@ export default function ClinicalContext({ session, canEdit, isClinician, reloadK
   return (
     <aside className="card context">
       <div className="row between">
-        <h3>Clinical context</h3>
+        <h3>Clinical context <AiLabel approval={approval} /></h3>
         {x && <span className="small muted">from transcript v{x.transcript_version}</span>}
       </div>
       {working && <div className="working small"><span className="spinner" aria-hidden />

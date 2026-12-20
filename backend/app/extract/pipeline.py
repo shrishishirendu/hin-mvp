@@ -193,6 +193,13 @@ def run(db: Session, extraction_id: str) -> None:
     audit.record(db, None, None, "create", "extraction", e.id,
                  {"session_id": s.id, "transcript_version": t.version, "engine": e.engine, "findings": findings,
                   "actions": len(kept) - findings, "dropped": dropped, "glossary_version": glossary_version})
+    db.flush()
+    from ..report.service import auto_draft
+    try:
+        with db.begin_nested():
+            auto_draft(db, s.id)  # the report draft follows the clinical context (RPT-01)
+    except Exception:  # noqa: BLE001 - a report problem must not lose the extraction
+        log.exception("Report draft failed for session %s", s.id)
     db.commit()
 
 

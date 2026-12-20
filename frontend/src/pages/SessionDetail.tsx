@@ -1,11 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Link, useParams } from "react-router-dom";
+import { Link, useParams, useSearchParams } from "react-router-dom";
 import { api, STATUS_LABELS, type ClinicalItem, type Focus, type Segment, type Session, type Vocab } from "../api";
 import { useAuth } from "../auth";
 import Recorder from "../components/Recorder";
 import Uploader from "../components/Uploader";
 import Transcript from "../components/Transcript";
 import ClinicalContext from "../components/ClinicalContext";
+import ReportCard from "../components/ReportCard";
 
 export default function SessionDetail() {
   const { id = "" } = useParams();
@@ -22,6 +23,10 @@ export default function SessionDetail() {
   const [focus, setFocus] = useState<Focus>(null);
   const [reloadKey, setReloadKey] = useState(0);
   const segments = useRef<Segment[]>([]);
+  const [approval, setApproval] = useState<string | null>(null);
+  const [contextKey, setContextKey] = useState("");
+  const [params] = useSearchParams();
+  const jumpTo = useRef<string | null>(params.get("seg"));
   const audioEl = useRef<HTMLAudioElement | null>(null);
   const pendingSeek = useRef<number | null>(null);
 
@@ -48,13 +53,19 @@ export default function SessionDetail() {
     const el = audioEl.current;
     if (el && pendingSeek.current !== null) { el.currentTime = pendingSeek.current; pendingSeek.current = null; void el.play(); }
   };
-  const onSegments = useCallback((segs: Segment[]) => { segments.current = segs; }, []);
+  const onSegments = useCallback((segs: Segment[]) => {
+    segments.current = segs;
+    const seg = jumpTo.current && segs.find((x) => x.id === jumpTo.current);
+    if (seg) { jumpTo.current = null; setFocus({ id: "", segment_id: seg.id, source_text: "" }); }
+  }, []);
   const focusItem = useCallback((f: Focus) => {
     setFocus(f);
     const seg = f && segments.current.find((x) => x.id === f.segment_id);
     if (seg) seek(seg.start);
   }, [seek]);
   const bump = useCallback(() => setReloadKey((k) => k + 1), []);
+  const showSource = useCallback((segmentId: string) => focusItem({ id: "", segment_id: segmentId, source_text: "" }), [focusItem]);
+  const afterApproval = useCallback(() => { load(); bump(); }, [load, bump]);
   const withdraw = async (pid: string) => {
     setError("");
     try {
@@ -147,10 +158,13 @@ export default function SessionDetail() {
         <div className={s.status === "processing" ? "" : "workspace"}>
           <Transcript session={s} canEdit={user?.role === "clinician" || user?.role === "reviewer"} canMapSpeakers={isClinician}
             currentTime={currentTime} onSeek={seek} onStatusChange={load} items={items} focus={focus}
-            onSaved={bump} onSegments={onSegments} />
+            onSaved={bump} onSegments={onSegments} approval={approval} />
           {s.status !== "processing" && <ClinicalContext session={s} canEdit={user?.role === "clinician" || user?.role === "reviewer"}
-            isClinician={isClinician} reloadKey={reloadKey} focus={focus} onFocus={focusItem} onMetadataChange={load} onItems={setItems} />}
+            isClinician={isClinician} reloadKey={reloadKey} focus={focus} onFocus={focusItem} onMetadataChange={load} onItems={setItems} approval={approval} onChanged={setContextKey} />}
         </div>
+      )}
+      {s.audio?.completed_at && (s.status === "ready_for_review" || s.status === "approved") && user && (
+        <ReportCard session={s} role={user.role} reloadKey={`${reloadKey}:${contextKey}`} onSource={showSource} onApproval={setApproval} onChange={afterApproval} />
       )}
       {error && <p className="error">{error}</p>}
     </section>

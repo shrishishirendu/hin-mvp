@@ -26,6 +26,14 @@ jobs:
           HIN_JWT_SECRET: ci-only-secret-that-is-long-enough-for-hs256
           HIN_TEST_DATABASE_URL: ${{ matrix.db == 'postgres' && 'postgresql+psycopg://postgres:pg@localhost:5432/hintest' || '' }}
         run: pytest -q
+      - name: Evaluation over the synthetic pack (PLT-05)
+        if: matrix.db == 'sqlite'
+        run: |
+          python -m eval.run_eval --out eval-results.json
+          python -c "import json; print(json.load(open('eval-results.json'))['markdown'])" >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        if: matrix.db == 'sqlite'
+        with: { name: "eval-${{ github.sha }}", path: backend/eval-results.json }
 
   frontend:
     runs-on: ubuntu-latest

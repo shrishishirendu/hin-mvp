@@ -28,3 +28,20 @@ def get_db():
         yield db
     finally:
         db.close()
+
+
+def add_missing_columns(bind) -> None:
+    """create_all makes new tables but not new columns on old ones. Add any missing column as nullable.
+    Enough for this MVP's additive changes; a real migration tool comes with the production hardening work."""
+    from sqlalchemy import inspect, text
+    insp = inspect(bind)
+    existing_tables = set(insp.get_table_names())
+    with bind.begin() as conn:
+        for table in Base.metadata.sorted_tables:
+            if table.name not in existing_tables:
+                continue
+            have = {c["name"] for c in insp.get_columns(table.name)}
+            for col in table.columns:
+                if col.name not in have:
+                    ddl = col.type.compile(dialect=bind.dialect)
+                    conn.execute(text(f'ALTER TABLE "{table.name}" ADD COLUMN "{col.name}" {ddl}'))
