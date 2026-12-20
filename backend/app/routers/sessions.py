@@ -6,7 +6,7 @@ from sqlalchemy.orm import Session
 from .. import audit
 from ..access import get_session_for, require_clinician_owner_or_member, visible_sessions_query
 from ..db import get_db
-from ..models import (ConsentStatus, Participant, RecordingSession, Role, SessionMember, SessionStatus, SpeakerAssignment,
+from ..models import (ClinicalItem, Extraction, Report, ConsentStatus, Participant, RecordingSession, Role, SessionMember, SessionStatus, SpeakerAssignment,
                       Transcript, TranscriptionJob, User, utcnow)
 from ..storage import get_store
 from ..schemas import ConsentIn, SessionCreate, SessionListItem, SessionOut
@@ -126,13 +126,17 @@ def withdraw_consent(session_id: str, body: WithdrawIn, request: Request, db: Se
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Participant not found")
 
     removed = {"transcript_versions": db.scalar(select(func.count()).select_from(Transcript).where(Transcript.session_id == s.id)) or 0,
+               "reports": db.scalar(select(func.count()).select_from(Report).where(Report.session_id == s.id)) or 0,
+               "extractions": db.scalar(select(func.count()).select_from(Extraction).where(Extraction.session_id == s.id)) or 0,
                "audio": 0, "audio_bytes": 0}
     if s.audio is not None:
         get_store().delete(s.audio.id)
         removed.update(audio=1, audio_bytes=s.audio.total_bytes or 0)
         audit.record(db, request, user, "delete", "audio", s.audio.id, {"session_id": s.id, "reason": "consent withdrawn"})
         db.delete(s.audio)
-    for model in (Transcript, SpeakerAssignment, TranscriptionJob):
+    extraction_ids = select(Extraction.id).where(Extraction.session_id == s.id)
+    db.execute(delete(ClinicalItem).where(ClinicalItem.extraction_id.in_(extraction_ids)))
+    for model in (Report, Extraction, Transcript, SpeakerAssignment, TranscriptionJob):
         db.execute(delete(model).where(model.session_id == s.id))
     p.consent_status, p.consent_method = ConsentStatus.withdrawn, body.method
     p.consent_captured_by_id, p.consent_at = user.id, utcnow()

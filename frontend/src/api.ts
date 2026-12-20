@@ -111,3 +111,54 @@ export async function putChunk(sessionId: string, index: number, data: Blob, sig
     }
   }
 }
+
+export type ClinicalItem = {
+  id: string; kind: "finding" | "action"; type: string; text: string; source_text: string; segment_id: string;
+  value: string | null; unit: string | null; unit_missing: boolean; dose: string | null; frequency: string | null;
+  detail: string | null; negated: boolean; uncertain: boolean; historical: boolean; confidence: number;
+  in_glossary: boolean | null; review_status: "none" | "open" | "confirmed" | "corrected" | "rejected";
+  review_reasons: string[]; corrected_text: string | null; reviewed_by: string | null; reviewed_at: string | null;
+  owner: string | null; due: string | null; edited: boolean; confirmed: boolean; confirmed_by: string | null; confirmed_at: string | null;
+};
+export type ExtractionState = {
+  job: null | { id: string; status: "queued" | "running" | "done" | "failed"; error: string | null; engine: string | null;
+    transcript_version: number; created_at: string; finished_at: string | null };
+  extraction: null | { id: string; engine: string; transcript_version: number; glossary_version: string; finished_at: string;
+    dropped: number; stale: boolean };
+  latest_transcript_version: number | null;
+  findings: ClinicalItem[];
+  actions: ClinicalItem[];
+  open_review: number;
+  suggestion: null | { department: string; interaction_type: string; confidence: number; reason: string; decided: null | "accepted" | "kept" };
+  metadata: { department: string; interaction_type: string };
+};
+export type Focus = { segment_id: string; source_text: string; id: string } | null;
+
+export type ReportBullet = { id: string; text: string; sources: { segment_id: string; start: number }[]; edited: boolean };
+export type ReportSection = { key: string; title: string; bullets: ReportBullet[]; none: string };
+export type ReportState = {
+  header: Record<string, string>;
+  open_review: number;
+  revisions: { revision: number; status: string; approved_at: string | null; approved_by: string | null; amendment_reason: string | null }[];
+  report: null | {
+    id: string; revision: number; status: "draft" | "in_review" | "approved" | "superseded"; engine: string; sections: ReportSection[];
+    dropped: number; transcript_version: number; generated_at: string; stale: boolean; amendment_reason: string | null;
+    submitted_by: string | null; submitted_at: string | null; approved_by: string | null; approved_at: string | null;
+    approval: string | null; ai_draft: boolean;
+  };
+};
+export type SearchHit = { kind: "transcript" | "finding" | "action"; segment_id: string; start?: number; snippet: string; match?: string;
+  type?: string; text?: string; negated?: boolean };
+export type SearchResult = { id: string; created_at: string; department: string; interaction_type: string; encounter_reference: string;
+  status: SessionStatus; report_status: string | null; roles: string[]; hits: SearchHit[]; hit_count: number };
+
+/** Download a file from the API with the signed-in user's token. */
+export async function download(path: string, fallbackName: string) {
+  const res = await fetch(path, { headers: token ? { Authorization: `Bearer ${token}` } : {} });
+  if (!res.ok) throw new ApiError(res.status, (await res.json().catch(() => ({ detail: res.statusText }))).detail ?? "Download failed");
+  const name = /filename="([^"]+)"/.exec(res.headers.get("content-disposition") ?? "")?.[1] ?? fallbackName;
+  const url = URL.createObjectURL(await res.blob());
+  const a = Object.assign(document.createElement("a"), { href: url, download: name });
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}

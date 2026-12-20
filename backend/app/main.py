@@ -7,9 +7,9 @@ from sqlalchemy import select
 from .asr.pipeline import Worker
 from .audit import install_append_only_guards, widen_status_columns
 from .config import settings
-from .db import Base, SessionLocal, engine
+from .db import Base, SessionLocal, add_missing_columns, engine
 from .models import Role, User
-from .routers import audio, audit_log, auth, glossary, sessions, transcripts, users
+from .routers import audio, audit_log, auth, extraction, glossary, reports, search, sessions, transcripts, users
 from .security import hash_password
 
 log = logging.getLogger("hin")
@@ -24,6 +24,7 @@ DEMO_PASSWORD = "synthetic-demo-only"
 
 
 def init_db(bind=engine, seed: bool = settings.seed_demo_users) -> None:
+    add_missing_columns(bind)
     Base.metadata.create_all(bind)
     widen_status_columns(bind)
     install_append_only_guards(bind)
@@ -58,9 +59,9 @@ async def lifespan(_: FastAPI):
 
 
 def create_app(with_lifespan: bool = True) -> FastAPI:
-    app = FastAPI(lifespan=lifespan if with_lifespan else None, title="Healthcare Intelligence Network API", version="0.2.0",
+    app = FastAPI(lifespan=lifespan if with_lifespan else None, title="Healthcare Intelligence Network API", version="0.4.0",
                   description="MVP: consented recording, transcription and source-linked reports. Synthetic data only.")
-    for r in (auth.router, users.router, sessions.router, audio.router, transcripts.router, glossary.router, audit_log.router):
+    for r in (auth.router, users.router, sessions.router, audio.router, transcripts.router, extraction.router, reports.router, search.router, glossary.router, audit_log.router):
         app.include_router(r)
 
     @app.get("/api/health")

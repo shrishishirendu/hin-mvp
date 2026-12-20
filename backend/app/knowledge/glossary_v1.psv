@@ -1,5 +1,5 @@
 # HIN starter glossary (KNW-01). Synthetic project use only; clinical governance must review before real use.
-# version: 1.0.0
+# version: 1.1.0
 # Format: type|term|abbreviations (;-separated)|synonyms and brand names (;-separated)
 # Types: medicine, abbreviation, condition, procedure, test, anatomy, symptom, finding
 medicine|paracetamol||acetaminophen;Panadol
@@ -400,7 +400,7 @@ anatomy|thorax||chest
 anatomy|lumbar spine||lower back
 anatomy|cervical spine||neck
 symptom|chest pain||
-symptom|dyspnoea||shortness of breath;breathlessness
+symptom|dyspnoea||shortness of breath;short of breath;breathlessness
 symptom|orthopnoea||
 symptom|palpitations||
 symptom|syncope||fainting;blackout
@@ -426,3 +426,10 @@ finding|ST elevation||
 finding|ejection fraction||
 finding|allergy||allergic reaction
 finding|anaphylaxis||
+symptom|cough||coughing
+symptom|night sweats||
+symptom|sputum||phlegm
+medicine|penicillin||penicillins
+test|full blood count|FBC|complete blood count
+test|C-reactive protein|CRP|
+test|chest X-ray|CXR|chest x ray;chest xray

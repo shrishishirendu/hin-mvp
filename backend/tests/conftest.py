@@ -31,10 +31,18 @@ def engine(tmp_path):
 @pytest.fixture(autouse=True)
 def fake_speech_engine(monkeypatch):
     from app.asr import diarize
+    from app.extract.pipeline import set_extractor
+    from app.extract.rules import RuleExtractor
     set_engine(FakeEngine())
+    from app.report.compose import Composer
+    from app.report.service import set_writer
+    set_extractor(RuleExtractor())  # tests never call the Anthropic API
+    set_writer(Composer())
     monkeypatch.setattr(diarize, "_embedder", diarize.BasicEmbedder())
     yield
     set_engine(None)
+    set_extractor(None)
+    set_writer(None)
 
 
 @pytest.fixture()
