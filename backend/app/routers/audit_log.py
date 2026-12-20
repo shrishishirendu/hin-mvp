@@ -14,7 +14,7 @@ router = APIRouter(prefix="/api/audit", tags=["audit"])
 
 @router.get("", response_model=list[AuditOut])
 def list_events(
-    user_id: str | None = None, user_email: str | None = None, action: str | None = None,
+    user_id: str | None = None, user_email: str | None = None, action: str | None = None, object_type: str | None = None,
     date_from: datetime | None = None, date_to: datetime | None = None,
     limit: int = Query(200, ge=1, le=1000), offset: int = Query(0, ge=0),
     db: Session = Depends(get_db), _: User = Depends(require_roles(Role.admin)),
@@ -26,6 +26,8 @@ def list_events(
         q = q.where(AuditEvent.user_email == user_email.strip().lower())
     if action:
         q = q.where(AuditEvent.action == action)
+    if object_type:
+        q = q.where(AuditEvent.object_type == object_type)
     if date_from:
         q = q.where(AuditEvent.at >= date_from)
     if date_to:

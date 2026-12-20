@@ -192,3 +192,63 @@ class GlossaryEntry(Base):
     synonyms: Mapped[list] = mapped_column(JSON, default=list)
     created_by_id: Mapped[str | None] = mapped_column(ForeignKey("users.id"), nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+class Extraction(Base):
+    """One run of clinical context extraction over one transcript version (CTX-01..05). It is also the job the worker claims.
+    When a newer transcript version exists, the extraction is stale and can be run again (TRN-04)."""
+    __tablename__ = "extractions"
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    session_id: Mapped[str] = mapped_column(ForeignKey("recording_sessions.id", ondelete="CASCADE"), index=True)
+    transcript_version: Mapped[int] = mapped_column(Integer)
+    status: Mapped[JobStatus] = mapped_column(Enum(JobStatus, native_enum=False, length=32), default=JobStatus.queued, index=True)
+    engine: Mapped[str | None] = mapped_column(String(80), nullable=True)
+    glossary_version: Mapped[str | None] = mapped_column(String(40), nullable=True)
+    error: Mapped[str | None] = mapped_column(Text, nullable=True)
+    # {department, interaction_type, confidence, reason, decided: None|"accepted"|"kept"} (CTX-04)
+    suggestion: Mapped[dict | None] = mapped_column(JSON, nullable=True)
+    dropped: Mapped[int] = mapped_column(Integer, default=0)  # items the engine gave that did not match their source line
+    requested_by_id: Mapped[str | None] = mapped_column(ForeignKey("users.id"), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    started_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+    items: Mapped[list["ClinicalItem"]] = relationship(cascade="all, delete-orphan", order_by="ClinicalItem.position")
+
+
+class ClinicalItem(Base):
+    """A finding (symptom, condition, medicine, allergy, investigation, procedure, vital, finding) or an action,
+    always tied to the transcript line it came from, with the exact words as said."""
+    __tablename__ = "clinical_items"
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    extraction_id: Mapped[str] = mapped_column(ForeignKey("extractions.id", ondelete="CASCADE"), index=True)
+    position: Mapped[int] = mapped_column(Integer)
+    kind: Mapped[str] = mapped_column(String(10))  # "finding" or "action"
+    type: Mapped[str] = mapped_column(String(20))
+    text: Mapped[str] = mapped_column(String(300))
+    source_text: Mapped[str] = mapped_column(String(1000))
+    segment_id: Mapped[str] = mapped_column(String(20))
+    value: Mapped[str | None] = mapped_column(String(60), nullable=True)
+    unit: Mapped[str | None] = mapped_column(String(40), nullable=True)
+    unit_missing: Mapped[bool] = mapped_column(default=False)
+    dose: Mapped[str | None] = mapped_column(String(80), nullable=True)
+    frequency: Mapped[str | None] = mapped_column(String(80), nullable=True)
+    detail: Mapped[str | None] = mapped_column(String(200), nullable=True)
+    negated: Mapped[bool] = mapped_column(default=False)
+    uncertain: Mapped[bool] = mapped_column(default=False)
+    historical: Mapped[bool] = mapped_column(default=False)
+    confidence: Mapped[float] = mapped_column(Float)
+    in_glossary: Mapped[bool | None] = mapped_column(nullable=True)
+    # CTX-05: "none" (no review needed), "open", "confirmed", "corrected", "rejected"
+    review_status: Mapped[str] = mapped_column(String(12), default="none")
+    review_reasons: Mapped[list] = mapped_column(JSON, default=list)
+    corrected_text: Mapped[str | None] = mapped_column(String(300), nullable=True)
+    reviewed_by_id: Mapped[str | None] = mapped_column(ForeignKey("users.id"), nullable=True)
+    reviewed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    # Actions (CTX-03): owner and due only when stated, otherwise "not stated".
+    owner: Mapped[str | None] = mapped_column(String(80), nullable=True)
+    due: Mapped[str | None] = mapped_column(String(80), nullable=True)
+    edited: Mapped[bool] = mapped_column(default=False)
+    confirmed: Mapped[bool] = mapped_column(default=False)
+    confirmed_by_id: Mapped[str | None] = mapped_column(ForeignKey("users.id"), nullable=True)
+    confirmed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)

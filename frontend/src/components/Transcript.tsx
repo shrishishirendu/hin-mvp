@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
-import { api, clock, type Session, type Segment, type TranscriptState } from "../api";
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { api, clock, type ClinicalItem, type Focus, type Session, type Segment, type TranscriptState } from "../api";
 
 type Props = {
   session: Session;
@@ -8,11 +8,55 @@ type Props = {
   currentTime: number;
   onSeek: (seconds: number) => void;
   onStatusChange: () => void;
+  items?: ClinicalItem[];
+  focus?: Focus;
+  onSaved?: () => void;
+  onSegments?: (segments: Segment[]) => void;
 };
+
+type Range = { start: number; end: number; cls: string; title?: string };
+
+/** Split a line into pieces so low-confidence words and extracted items can be marked at once. */
+function pieces(text: string, ranges: Range[]) {
+  const cuts = new Set([0, text.length]);
+  ranges.forEach((r) => { cuts.add(r.start); cuts.add(r.end); });
+  const pts = [...cuts].sort((a, b) => a - b);
+  const out: { text: string; cls: string; title?: string }[] = [];
+  for (let k = 0; k < pts.length - 1; k++) {
+    const [a, b] = [pts[k], pts[k + 1]];
+    const on = ranges.filter((r) => r.start <= a && r.end >= b);
+    out.push({ text: text.slice(a, b), cls: on.map((r) => r.cls).join(" "), title: on.map((r) => r.title).filter(Boolean).join(" · ") || undefined });
+  }
+  return out;
+}
+
+function rangesFor(seg: Segment, low: number, items: ClinicalItem[], focusId?: string): Range[] {
+  const out: Range[] = [];
+  const lower = seg.text.toLowerCase();
+  let from = 0;
+  for (const w of seg.words) {
+    const word = w.text.trim();
+    if (!word) continue;
+    const at = lower.indexOf(word.toLowerCase(), from);
+    if (at < 0) continue;
+    from = at + word.length;
+    if (w.p < low) out.push({ start: at, end: at + word.length, cls: "low", title: `Low confidence (${Math.round(w.p * 100)}%)` });
+  }
+  for (const i of items) {
+    if (i.segment_id !== seg.id) continue;
+    const at = lower.indexOf(i.source_text.toLowerCase());
+    if (at < 0) continue;
+    const kind = i.kind === "action" ? "act" : i.negated ? "neg" : "fnd";
+    out.push({ start: at, end: at + i.source_text.length, cls: `mark m-${kind}${i.id === focusId ? " focus" : ""}`,
+      title: `${i.kind === "action" ? "Action" : i.type}: ${i.text}${i.negated ? " (absent)" : ""}${i.uncertain ? " (uncertain)" : ""}` });
+  }
+  return out;
+}
 
 const speakerNumber = (label: string) => label.replace(/^S/, "");
 
-export default function Transcript({ session, canEdit, canMapSpeakers, currentTime, onSeek, onStatusChange }: Props) {
+export default function Transcript({ session, canEdit, canMapSpeakers, currentTime, onSeek, onStatusChange, items = [], focus, onSaved, onSegments }: Props) {
+  const listRef = useRef<HTMLOListElement | null>(null);
   const [state, setState] = useState<TranscriptState | null>(null);
   const [viewVersion, setViewVersion] = useState<number | null>(null);
   const [editing, setEditing] = useState<string | null>(null);
@@ -45,6 +89,11 @@ export default function Transcript({ session, canEdit, canMapSpeakers, currentTi
   }, [working, load, onStatusChange]);
 
   const t = state?.transcript ?? null;
+  useEffect(() => { if (t && t.version === state?.latest_version) onSegments?.(t.segments); }, [t, state?.latest_version, onSegments]);
+  useEffect(() => {
+    if (!focus) return;
+    listRef.current?.querySelector(`[data-seg="${focus.segment_id}"]`)?.scrollIntoView({ behavior: "smooth", block: "center" });
+  }, [focus]);
   const isLatest = !!t && t.version === state?.latest_version;
   const labels = useMemo(() => [...new Set((t?.segments ?? []).map((s) => s.speaker))].sort(), [t]);
   const nameOf = (label: string) => {
@@ -59,7 +108,7 @@ export default function Transcript({ session, canEdit, canMapSpeakers, currentTi
     setBusy(true); setError("");
     try {
       await api(`/api/sessions/${session.id}/transcript`, { method: "PUT", json: { base_version: t.version, edits: [{ segment_id: seg.id, text: draft }] } });
-      setEditing(null); setViewVersion(null); await load(null);
+      setEditing(null); setViewVersion(null); await load(null); onSaved?.();
     } catch (e) { setError((e as Error).message); } finally { setBusy(false); }
   };
   const mapSpeaker = async (label: string, participantId: string) => {
@@ -140,9 +189,9 @@ export default function Transcript({ session, canEdit, canMapSpeakers, currentTi
         <span className="hint">Speakers are told apart by voice only. A clinician says who each one is; the system never guesses identity.</span>
       </div>
 
-      <ol className="segments">
+      <ol className="segments" ref={listRef}>
         {t.segments.map((seg) => (
-          <li key={seg.id} className={`seg ${seg.id === playing ? "playing" : ""} ${seg.unclear ? "unclear" : ""}`}>
+          <li key={seg.id} data-seg={seg.id} className={`seg ${seg.id === playing ? "playing" : ""} ${seg.unclear ? "unclear" : ""} ${focus?.segment_id === seg.id ? "focused" : ""}`}>
             <button className="ts" onClick={() => onSeek(seg.start)} title="Play from here">▶ {clock(seg.start)}</button>
             <div className="body">
               <div className="who small"><span className={`spk spk-${speakerNumber(seg.speaker)}`}>{nameOf(seg.speaker)}</span>
@@ -158,10 +207,8 @@ export default function Transcript({ session, canEdit, canMapSpeakers, currentTi
               ) : (
                 <p className="text" onClick={() => onSeek(seg.start)}>
                   {seg.unclear ? <em title="The speech engine could not make this out. Listen and correct it.">[unclear]</em>
-                    : seg.words.length ? seg.words.map((w, i) => (
-                      <span key={i} className={w.p < state.low_confidence ? "low" : undefined}
-                        title={w.p < state.low_confidence ? `Low confidence (${Math.round(w.p * 100)}%)` : undefined}>{w.text} </span>
-                    )) : seg.text}
+                    : pieces(seg.text, rangesFor(seg, state.low_confidence, isLatest ? items : [], focus?.id)).map((p, k) =>
+                      p.cls ? <span key={k} className={p.cls} title={p.title}>{p.text}</span> : <Fragment key={k}>{p.text}</Fragment>)}
                 </p>
               )}
             </div>

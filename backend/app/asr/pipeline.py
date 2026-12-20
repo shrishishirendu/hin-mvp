@@ -7,6 +7,7 @@ from sqlalchemy import select, update
 from sqlalchemy.orm import Session
 
 from .. import audit
+from ..extract import pipeline as extraction
 from ..knowledge import all_entries, build_prompt, current_version
 from ..models import (JobStatus, RecordingSession, SessionStatus, Transcript, TranscriptionJob, utcnow)
 from ..storage import get_store
@@ -84,6 +85,7 @@ def run_job(db: Session, job_id: str) -> None:
         a.duration_seconds = seconds
     t = Transcript(session_id=s.id, version=1, source="asr", engine=engine_name, glossary_version=glossary_version, segments=segments)
     db.add(t)
+    extraction.enqueue(db, s.id, 1)  # clinical context is drafted straight after the transcript (CTX-01)
     s.status = SessionStatus.ready_for_review
     job.status, job.finished_at = JobStatus.done, utcnow()
     db.flush()
@@ -116,6 +118,7 @@ def recover(db_factory) -> None:
                 TranscriptionJob.session_id == s.id, TranscriptionJob.status.in_([JobStatus.queued, JobStatus.running])))
             if not has_job and s.audio and s.audio.completed_at:
                 enqueue(db, s.id)
+        extraction.recover(db)
         db.commit()
 
 
@@ -136,7 +139,8 @@ class Worker:
     def _loop(self):
         while not self._stop.is_set():
             try:
-                if process_pending(self.db_factory, limit=1) == 0:
+                ran = process_pending(self.db_factory, limit=1) + extraction.process_pending(self.db_factory, limit=1)
+                if ran == 0:
                     self._stop.wait(self.interval)
             except Exception:  # noqa: BLE001 - keep the worker alive
                 log.exception("Transcription worker error")

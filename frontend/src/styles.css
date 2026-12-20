@@ -93,3 +93,49 @@ audio { width: 100%; max-width: 520px; }
 .seg.unclear .text em { color: #9b1c13; background: #fde2e1; padding: 0 6px; border-radius: 4px; font-style: normal; }
 .seg textarea { width: 100%; font: inherit; padding: 8px; border: 1px solid var(--line); border-radius: 6px; box-sizing: border-box; }
 .flagcount { font-weight: 600; } .flagcount.has { color: #7a4a05; }
+
+/* Sprint 3: clinical context beside the transcript */
+.workspace { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(320px, 1fr); gap: 16px; align-items: start; }
+.workspace > .card { margin: 16px 0 0; }
+.workspace .context { position: sticky; top: 12px; max-height: calc(100vh - 24px); overflow: auto; }
+@media (max-width: 960px) { .workspace { grid-template-columns: 1fr; } .workspace .context { position: static; max-height: none; } }
+.seg.focused { background: #f2f0ff; box-shadow: inset 3px 0 0 #5b4bc4; }
+.mark { border-radius: 3px; padding: 0 1px; }
+.mark.m-fnd { background: #e3f1ff; box-shadow: inset 0 -2px 0 #4a90d9; }
+.mark.m-neg { background: #f4eded; box-shadow: inset 0 -2px 0 #b9756c; text-decoration: line-through; text-decoration-color: #b9756c; }
+.mark.m-act { background: #e9f7ec; box-shadow: inset 0 -2px 0 #3c9a52; }
+.mark.focus { outline: 2px solid #5b4bc4; outline-offset: 1px; }
+.context h3 { margin: 0; }
+.context .tabs button { padding: 6px 8px; font-size: 14px; }
+.context .count { display: inline-block; min-width: 18px; padding: 0 5px; margin-left: 3px; font-size: 11px; border-radius: 99px; background: #e8eef1; color: #33444f; text-align: center; }
+.context .count.open { background: #fde2b8; color: #7a4b00; }
+.context .group-title { font-size: 12px; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); margin: 12px 0 4px; }
+.context .items { list-style: none; margin: 0; padding: 0; }
+.context .item { padding: 8px 8px; border-radius: 6px; border: 1px solid transparent; cursor: pointer; }
+.context .item:hover { background: #f6f8f9; }
+.context .item.focused { border-color: #5b4bc4; background: #f7f6ff; }
+.context .label { font-weight: 600; }
+.context .label.negated { text-decoration: line-through; text-decoration-color: #b9756c; color: #7d4b44; font-weight: 500; }
+.context .label.rejected { text-decoration: line-through; color: var(--muted); font-weight: 400; }
+.context .label.done { color: #20622a; }
+.context .meta-line { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-top: 3px; font-size: 12px; color: var(--muted); }
+.context .said { font-style: italic; }
+.context .conf { margin-left: auto; font-variant-numeric: tabular-nums; }
+.context .ns { color: #9a6a00; }
+.flag { font-size: 11px; padding: 1px 7px; border-radius: 99px; font-weight: 600; }
+.flag.neg { background: #f6e3e0; color: #8a2f22; }
+.flag.unc { background: #fff1c2; color: #7a5600; }
+.flag.hist { background: #e8eef1; color: #44545f; }
+.flag.unit { background: #fdeede; color: #8a4b0c; }
+.flag.rev { background: #fde2b8; color: #7a4b00; }
+.flag.ok { background: #e3f3e6; color: #20622a; }
+.context .action-row { display: grid; grid-template-columns: 22px 1fr auto; gap: 8px; align-items: start; }
+.context .action-row input[type=checkbox] { margin-top: 4px; width: 16px; height: 16px; }
+.context .edit-action { display: flex; flex-direction: column; gap: 8px; cursor: default; }
+.context .item.review { border-color: var(--line); margin-bottom: 8px; cursor: default; }
+.context .item.review.open { border-color: #f1d08a; background: #fffaf0; }
+.context .item.review .row { margin-top: 8px; }
+.context .suggest { border: 1px dashed #c9d5db; border-radius: 8px; padding: 10px 12px; margin: 12px 0 4px; }
+.context .suggest.decided { border-style: solid; }
+.context .suggest .ok { color: #20622a; }
+.context .stale { margin: 10px 0; display: flex; flex-direction: column; gap: 8px; align-items: flex-start; }
