@@ -12,6 +12,7 @@ from ..access import get_session_for, visible_sessions_query
 from ..db import get_db
 from ..models import (Observation, Patient, PatientFact, PatientFactEvent, PatientMatch, RecordingSession, Report, ReportStatus,
                       Role, User, utcnow)
+from ..monitoring import rules as monitor
 from ..profile import matching, readings, service, sync
 from ..report import service as reports
 from ..schemas import PatientIn
@@ -210,9 +211,10 @@ def add_reading(patient_id: str, body: ReadingIn, request: Request, db: Session 
                     verified_at=utcnow() if body.source == "clinician_verified" else None)
     db.add(o)
     db.flush()
-    audit.record(db, request, user, "create", "reading", o.id, {"patient_id": p.id, "code": o.code, "source": o.source})
+    flags = monitor.evaluate(db, p.id)
+    audit.record(db, request, user, "create", "reading", o.id, {"patient_id": p.id, "code": o.code, "source": o.source, "flags": len(flags)})
     db.commit()
-    return {"id": o.id}
+    return {"id": o.id, "new_flags": len(flags)}
 
 
 @router.post("/patients/{patient_id}/readings/{reading_id}/verify")
@@ -310,6 +312,7 @@ def resolve_match(session_id: str, body: Resolve, request: Request, db: Session 
     r = reports.latest(db, s.id)
     if r is not None and r.status == ReportStatus.approved:
         detail["profile"] = sync.from_report(db, s, r, user.id)
+        detail["flags"] = len(monitor.evaluate(db, p.id))
     audit.record(db, request, user, "edit", "patient_match", s.patient_match.id if s.patient_match else None, detail)
     db.commit()
     db.refresh(s)

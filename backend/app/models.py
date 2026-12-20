@@ -381,3 +381,50 @@ class Observation(Base):
     verified_by_id: Mapped[str | None] = mapped_column(ForeignKey("users.id"), nullable=True)
     verified_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+class MonitorRule(Base):
+    """A deviation rule (MON-03). A clinician writes it with a rationale; it flags nothing until a reviewer approves it.
+    Approved rules are never edited: they are retired and replaced, so every flag names the exact rule that raised it.
+    kind: "above" / "below" (a fixed value) or "rise" / "fall" (change from the patient's own baseline, absolute or %).
+    part: for blood pressure, "systolic" or "diastolic". A rule fires when the last `consecutive` clean readings all meet
+    it within `within_days`."""
+    __tablename__ = "monitor_rules"
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    name: Mapped[str] = mapped_column(String(120))
+    code: Mapped[str] = mapped_column(String(20))
+    part: Mapped[str | None] = mapped_column(String(12), nullable=True)
+    kind: Mapped[str] = mapped_column(String(10))
+    amount: Mapped[float] = mapped_column(Float)
+    amount_unit: Mapped[str] = mapped_column(String(10))  # "value" (the measure's unit) or "percent"
+    consecutive: Mapped[int] = mapped_column(Integer, default=1)
+    within_days: Mapped[int] = mapped_column(Integer, default=14)
+    patient_id: Mapped[str | None] = mapped_column(ForeignKey("patients.id", ondelete="CASCADE"), nullable=True, index=True)
+    rationale: Mapped[str] = mapped_column(String(500))
+    status: Mapped[str] = mapped_column(String(12), default="draft")  # draft, approved, rejected, retired
+    created_by_id: Mapped[str] = mapped_column(ForeignKey("users.id"))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    decided_by_id: Mapped[str | None] = mapped_column(ForeignKey("users.id"), nullable=True)
+    decided_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    decision_note: Mapped[str | None] = mapped_column(String(300), nullable=True)
+    retired_by_id: Mapped[str | None] = mapped_column(ForeignKey("users.id"), nullable=True)
+    retired_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+
+class Deviation(Base):
+    """A possible deviation raised by an approved rule (MON-03), with the readings that met it and the baseline then.
+    It clears by itself when newer readings no longer meet the rule; the record stays."""
+    __tablename__ = "deviations"
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    patient_id: Mapped[str] = mapped_column(ForeignKey("patients.id", ondelete="CASCADE"), index=True)
+    rule_id: Mapped[str] = mapped_column(ForeignKey("monitor_rules.id"), index=True)
+    code: Mapped[str] = mapped_column(String(20))
+    status: Mapped[str] = mapped_column(String(12), default="open")  # open, cleared
+    summary: Mapped[str] = mapped_column(String(400))
+    evidence_ids: Mapped[list] = mapped_column(JSON, default=list)
+    baseline: Mapped[dict | None] = mapped_column(JSON, nullable=True)
+    limits: Mapped[list] = mapped_column(JSON, default=list)  # what the flag cannot tell you (MON-04 exclusions, sources)
+    first_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    last_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    cleared_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)

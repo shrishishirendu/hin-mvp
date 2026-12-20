@@ -3,8 +3,9 @@ import { Link, useParams } from "react-router-dom";
 import { api, dob, patientName, sourceHref, STATUS_LABELS, type Fact, type PatientProfile as Profile, type Reading, type SourceRef,
   type TimelineEntry } from "../api";
 import { useAuth } from "../auth";
+import Monitoring from "../components/Monitoring";
 
-type Tab = "timeline" | "lists" | "readings";
+type Tab = "timeline" | "monitoring" | "lists" | "readings";
 const when = (iso: string) => new Date(iso).toLocaleString(undefined, { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" });
 const day = (iso: string) => new Date(iso).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" });
 const SOURCE_CLASS: Record<string, string> = { clinician_verified: "ok", patient_reported: "hist", device: "unc", imported: "unit" };
@@ -58,6 +59,7 @@ export default function PatientProfile() {
 
       <div className="tabs">
         <button className={tab === "timeline" ? "on" : ""} onClick={() => setTab("timeline")}>Timeline <span className="count">{tl.length}</span></button>
+        <button className={tab === "monitoring" ? "on" : ""} onClick={() => setTab("monitoring")}>Monitoring</button>
         <button className={tab === "lists" ? "on" : ""} onClick={() => setTab("lists")}>Medicines and allergies</button>
         <button className={tab === "readings" ? "on" : ""} onClick={() => setTab("readings")}>Readings <span className="count">{p.readings.length}</span></button>
       </div>
@@ -96,6 +98,8 @@ export default function PatientProfile() {
           </ol>
         </div>
       )}
+
+      {tab === "monitoring" && <Monitoring patientId={id} canEdit={isClinician} onChanged={load} />}
 
       {tab === "lists" && <>
         <FactList title="Medicines" kind="medicine" items={p.medicines} patientId={id} canEdit={isClinician} onChanged={load} />

@@ -5,13 +5,14 @@ from datetime import date, datetime, timedelta, timezone
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from ..models import Observation, Patient, PatientFact, User
+from ..models import MonitorRule, Observation, Patient, PatientFact, User
 from . import sync
 
 DEMO_MRN = "SYN-100001"
 
 
 def seed(db: Session) -> None:
+    seed_rule(db)
     if db.scalar(select(Patient.id).where(Patient.mrn == DEMO_MRN)):
         return
     clin = db.scalar(select(User).where(User.email == "clinician@hin.test"))
@@ -35,4 +36,15 @@ def seed(db: Session) -> None:
                        observed_at=now - timedelta(days=6), entered_by_id=clin.id))
     db.add(Observation(patient_id=p.id, code="weight", value=84.2, unit="kg", source="imported", note="Imported from pharmacy kiosk export",
                        observed_at=now - timedelta(days=20), entered_by_id=clin.id))
+    db.commit()
+
+
+def seed_rule(db: Session) -> None:
+    """A draft rule for the demo, written by the demo clinician. It does nothing until a reviewer approves it (MON-03)."""
+    clin = db.scalar(select(User).where(User.email == "clinician@hin.test"))
+    if clin is None or db.scalar(select(MonitorRule.id).where(MonitorRule.created_by_id == clin.id)):
+        return
+    db.add(MonitorRule(name="Home BP persistently high", code="bp", part="systolic", kind="above", amount=150, amount_unit="value",
+                       consecutive=2, within_days=14, rationale="Synthetic demo rule: two systolic readings of 150 mmHg or more "
+                       "within two weeks should be looked at by the treating clinician.", status="draft", created_by_id=clin.id))
     db.commit()
