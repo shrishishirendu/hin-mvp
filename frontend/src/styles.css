@@ -163,3 +163,30 @@ audio { width: 100%; max-width: 520px; }
 .results { list-style: none; padding: 0; margin: 0; } .results > li { margin: 10px 0; }
 .hits { list-style: none; padding: 0; margin: 8px 0 0; } .hits li { padding: 3px 0; } .hits a { color: var(--ink); text-decoration: none; }
 .hits a:hover { text-decoration: underline; } mark { background: #fff1a8; padding: 0 1px; }
+
+/* Patient profile (PRF-01..04) */
+h3.tight { margin: 2px 0 6px; }
+.patient-card { padding: 12px 20px; }
+.patient-card.review, .card.review { border-color: #f1cf8a; background: #fffaf0; }
+.patient-picker input[aria-label="Search patients"] { width: 100%; }
+.pick-list, .plain-list { list-style: none; padding: 0; margin: 8px 0; }
+.pick-list li { padding: 6px 8px; border-radius: 6px; }
+.pick-list li.picked { background: #e6f2f2; }
+table.match td.differs { background: #fde2b8; font-weight: 600; }
+table.match tr.entered td { background: #f5f7f8; }
+.chips { flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
+.chip { padding: 3px 10px; border-radius: 99px; font-size: 13px; }
+.chip.on { background: var(--brand); border-color: var(--brand); color: #fff; }
+.timeline { list-style: none; padding: 0; margin: 0; }
+.timeline li { display: grid; grid-template-columns: 150px 1fr; gap: 12px; padding: 9px 0; border-top: 1px solid var(--line); }
+.timeline .t-when { font-size: 13px; color: var(--muted); }
+.timeline .t-src { margin-top: 2px; }
+.kind { font-size: 11px; text-transform: uppercase; letter-spacing: .04em; font-weight: 700; color: var(--muted); }
+.k-encounter { color: var(--brand); } .k-report { color: #20622a; } .k-medicine { color: #5b3a8c; } .k-allergy { color: #8a2f22; } .k-reading { color: #44545f; }
+.facts { list-style: none; padding: 0; margin: 0; }
+.facts > li { padding: 10px 0; border-top: 1px solid var(--line); }
+.facts > li.stopped strong { color: var(--muted); text-decoration: line-through; }
+.history { list-style: none; padding: 6px 0 0 14px; margin: 0; border-left: 2px solid var(--line); }
+.history li { padding: 4px 0; }
+form.sub { border-top: 1px solid var(--line); margin-top: 10px; padding-top: 10px; }
+.tabs .count { font-size: 12px; color: var(--muted); }
