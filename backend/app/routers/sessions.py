@@ -8,6 +8,7 @@ from ..access import get_session_for, require_clinician_owner_or_member, visible
 from ..db import get_db
 from ..models import (ClinicalItem, Extraction, Report, ConsentStatus, Participant, RecordingSession, Role, SessionMember, SessionStatus, SpeakerAssignment,
                       Transcript, TranscriptionJob, User, utcnow)
+from ..profile import service as profile
 from ..storage import get_store
 from ..schemas import ConsentIn, SessionCreate, SessionListItem, SessionOut
 from ..security import current_user, require_roles
@@ -40,6 +41,8 @@ def list_sessions(status_filter: SessionStatus | None = None, db: Session = Depe
         id=s.id, created_at=s.created_at, department=s.department, interaction_type=s.interaction_type,
         encounter_reference=s.encounter_reference, status=s.status, participant_count=len(s.participants),
         consent_summary=_consent_summary(s), has_audio=bool(s.audio and s.audio.completed_at),
+        patient_name=f"{s.patient.given_name} {s.patient.family_name}" if s.patient else None,
+        patient_match=s.patient_match.status if s.patient_match else None,
     ) for s in rows]
 
 
@@ -63,7 +66,9 @@ def create_session(body: SessionCreate, request: Request, db: Session = Depends(
             s.members.append(SessionMember(user_id=member.id))
     db.add(s)
     db.flush()
-    audit.record(db, request, user, "create", "session", s.id)
+    profile.link_new_session(db, s, user, body.patient.model_dump() if body.patient else None, body.patient_id)
+    audit.record(db, request, user, "create", "session", s.id,
+                 {"patient_match": s.patient_match.status} if s.patient_match else None)
     db.commit()
     db.refresh(s)
     return s

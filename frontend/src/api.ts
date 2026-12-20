@@ -14,10 +14,12 @@ export type Audio = {
 export type Session = {
   id: string; department: string; interaction_type: string; encounter_reference: string; status: SessionStatus;
   created_at: string; participants: Participant[]; audio: Audio | null; reviewer_id: string | null;
+  patient: PatientBrief | null; patient_match: null | { status: MatchStatus; method: string; candidate_ids: string[]; decision: string | null; decided_at: string | null };
 };
 export type SessionListItem = {
   id: string; created_at: string; department: string; interaction_type: string; encounter_reference: string;
   status: SessionStatus; participant_count: number; consent_summary: string; has_audio: boolean;
+  patient_name: string | null; patient_match: MatchStatus | null;
 };
 export type AudioStatus = { audio_id: string; received: number[]; chunk_bytes: number; completed: boolean };
 export type Vocab = { departments: string[]; interaction_types: string[]; participant_roles: string[]; consent_methods: string[] };
@@ -162,3 +164,32 @@ export async function download(path: string, fallbackName: string) {
   document.body.appendChild(a); a.click(); a.remove();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
+
+export type MatchStatus = "linked" | "created" | "selected" | "needs_review" | "resolved";
+export type PatientBrief = { id: string; mrn: string; given_name: string; family_name: string; date_of_birth: string; sex: string | null };
+export type PatientListItem = PatientBrief & { encounters: number; last_encounter: string | null };
+export type PatientIdentifiers = { mrn: string; given_name: string; family_name: string; date_of_birth: string; sex: string };
+export type MatchReview = {
+  session_id: string; created_at: string; department: string; interaction_type: string; encounter_reference: string;
+  patient: PatientBrief | null; status: MatchStatus | null; method?: string; entered?: Record<string, string>;
+  candidates?: (PatientBrief & { differs: string[] })[]; decision?: string | null; decided_by?: string | null; decided_at?: string | null;
+};
+export type SourceRef = { session_id: string; segment_id: string | null; quote: string | null; visible: boolean } | null;
+export type FactEvent = { id: string; change: string; state: Record<string, string | null>; before: Record<string, string | null> | null;
+  provenance: "encounter" | "clinician_entered"; at: string; by: string | null; note: string | null; source: SourceRef };
+export type Fact = { id: string; kind: "medicine" | "allergy"; name: string; dose: string | null; frequency: string | null;
+  reaction: string | null; status: "active" | "stopped"; updated_at: string; history: FactEvent[] };
+export type Reading = { id: string; code: string; label: string; value: string; unit: string; unit_assumed: boolean; observed_at: string;
+  source: "patient_reported" | "device" | "imported" | "clinician_verified"; source_label: string; device: string | null; note: string | null;
+  entered_by: string | null; verified_by: string | null; verified_at: string | null; origin: SourceRef };
+export type Encounter = { session_id: string; at: string; department: string; interaction_type: string; status: SessionStatus;
+  report_status: string | null; visible: boolean; encounter_reference: string | null };
+export type PatientProfile = { patient: PatientBrief; encounters: Encounter[]; medicines: Fact[]; allergies: Fact[]; readings: Reading[];
+  codes: Record<string, { label: string; unit: string; pair: boolean }>; sources: Record<string, string> };
+export type TimelineEntry = { kind: "encounter" | "report" | "medicine" | "allergy" | "reading"; at: string; title: string;
+  source: SourceRef; source_label?: string; by?: string | null; note?: string | null; provenance?: string; change?: string;
+  device?: string | null; unit_assumed?: boolean; status?: string; report_status?: string | null; session_id?: string };
+
+export const patientName = (p: PatientBrief) => `${p.given_name} ${p.family_name}`;
+export const dob = (iso: string) => new Date(iso + "T00:00:00").toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" });
+export const sourceHref = (s: SourceRef) => s && `/sessions/${s.session_id}${s.segment_id ? `?seg=${s.segment_id}` : ""}`;

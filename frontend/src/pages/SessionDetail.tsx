@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Link, useParams, useSearchParams } from "react-router-dom";
+import PatientLink from "../components/PatientLink";
 import { api, STATUS_LABELS, type ClinicalItem, type Focus, type Segment, type Session, type Vocab } from "../api";
 import { useAuth } from "../auth";
 import Recorder from "../components/Recorder";
@@ -95,6 +96,8 @@ export default function SessionDetail() {
         <div><dt>Created</dt><dd>{new Date(s.created_at).toLocaleString()}</dd></div>
         <div><dt>Session ID</dt><dd className="mono">{s.id.slice(0, 8)}</dd></div>
       </dl>
+
+      <PatientLink sessionId={s.id} canResolve={user?.role === "clinician" || user?.role === "reviewer"} onChanged={load} />
 
       <div className="card">
         <div className="row between">
