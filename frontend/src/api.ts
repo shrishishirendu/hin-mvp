@@ -193,3 +193,23 @@ export type TimelineEntry = { kind: "encounter" | "report" | "medicine" | "aller
 export const patientName = (p: PatientBrief) => `${p.given_name} ${p.family_name}`;
 export const dob = (iso: string) => new Date(iso + "T00:00:00").toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" });
 export const sourceHref = (s: SourceRef) => s && `/sessions/${s.session_id}${s.segment_id ? `?seg=${s.segment_id}` : ""}`;
+
+export type Point = { id: string; at: string; value: number; value2: number | null; source: string; source_label: string; issues: string[] };
+export type PartMap = Record<string, number>;
+export type Measure = {
+  code: string; label: string; unit: string; parts: string[]; points: Point[];
+  baseline: null | (PartMap & { n: number; low: PartMap; high: PartMap; start: string; end: string });
+  baseline_note: string | null; recent: null | (PartMap & { n: number }); change?: PartMap; change_pct?: PartMap;
+  trend_per_week: PartMap | null; quality: { excluded: number; gap: string | null };
+};
+export type Deviation = { id: string; code: string; status: "open" | "cleared"; summary: string; evidence_ids: string[];
+  baseline: Record<string, unknown> | null; limits: string[]; first_at: string; last_at: string; created_at: string; cleared_at: string | null;
+  rule: { id: string; name: string; description: string; status: string } | null };
+export type MonitoringState = { patient_id: string; measures: Measure[]; deviations: Deviation[]; windows: { recent_days: number; baseline_days: number[] } };
+export type MonitorRule = { id: string; name: string; code: string; part: string | null; kind: "above" | "below" | "rise" | "fall";
+  amount: number; amount_unit: "value" | "percent"; consecutive: number; within_days: number; patient_id: string | null; rationale: string;
+  status: "draft" | "approved" | "rejected" | "retired"; description: string; created_by: string; created_at: string;
+  decided_by: string | null; decided_at: string | null; decision_note: string | null; retired_at: string | null };
+export type ImportRow = { row: number; ok: boolean; error?: string; duplicate?: boolean; measure: string; value_text: string; taken_at: string;
+  code?: string; unit_assumed?: boolean };
+export type ImportResult = { dry_run: boolean; accepted: number; rejected: number; rows: ImportRow[]; new_flags: number };

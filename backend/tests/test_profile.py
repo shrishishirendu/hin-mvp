@@ -96,7 +96,7 @@ def test_approved_report_fills_medicines_allergies_and_readings_with_sources(cli
     # The approval is audited with counts only.
     with client.db_factory() as db:
         ev = db.query(AuditEvent).filter_by(action="approve", object_type="report").order_by(AuditEvent.id.desc()).first()
-        assert ev.detail["profile"] == {"medicines": 1, "allergies": 1, "readings": 3, "readings_skipped": 0}
+        assert ev.detail["profile"] == {"medicines": 1, "allergies": 1, "readings": 3, "readings_skipped": 0, "flags": 0}
     # Amending and re-approving replaces what this encounter contributed instead of doubling it.
     base = f"/api/sessions/{s['id']}/report"
     client.post(f"{base}/amend", json={"reason": "Typo in the summary"}, headers=clin)
