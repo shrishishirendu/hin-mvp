@@ -116,8 +116,6 @@ def main(out: str | None = None) -> dict:
     report["overall"] = {part: {"precision": round(tot("matched", part) / max(1, tot("predicted", part)), 3),
                                 "recall": round(tot("matched", part) / max(1, tot("expected", part)), 3)} for part in ("findings", "actions")}
     report["overall"]["report_lines_without_source"] = sum(s["script"]["report_lines_without_source"] for s in report["scenarios"])
-    if out:
-        Path(out).write_text(json.dumps(report, indent=1))
     lines = ["| Scenario | Findings P / R | Actions P / R | Unsourced lines | WER | Term error |", "|---|---|---|---|---|---|"]
     for s in report["scenarios"]:
         f, a, asr = s["script"]["findings"], s["script"]["actions"], s.get("asr")
@@ -130,6 +128,8 @@ def main(out: str | None = None) -> dict:
                  f"{o['actions']['recall']:.2f} | {o['report_lines_without_source']} | | |")
     report["markdown"] = "\n".join(lines)
     print(report["markdown"])
+    if out:
+        Path(out).write_text(json.dumps(report, indent=1))
     return report
 
 
