@@ -9,7 +9,8 @@ from .audit import install_append_only_guards, widen_status_columns
 from .config import settings
 from .db import Base, SessionLocal, add_missing_columns, engine
 from .models import Role, User
-from .routers import audio, audit_log, auth, extraction, glossary, reports, search, sessions, transcripts, users
+from .profile import demo as demo_patient
+from .routers import alerts, audio, audit_log, auth, extraction, glossary, monitoring, patients, reports, search, sessions, transcripts, users
 from .security import hash_password
 
 log = logging.getLogger("hin")
@@ -34,6 +35,7 @@ def init_db(bind=engine, seed: bool = settings.seed_demo_users) -> None:
                 if not db.scalar(select(User).where(User.email == email)):
                     db.add(User(email=email, full_name=name, role=role, password_hash=hash_password(DEMO_PASSWORD)))
             db.commit()
+            demo_patient.seed(db)
     email, password = settings.bootstrap_admin_email, settings.bootstrap_admin_password
     if email and password:
         if len(password) < 12:
@@ -59,9 +61,9 @@ async def lifespan(_: FastAPI):
 
 
 def create_app(with_lifespan: bool = True) -> FastAPI:
-    app = FastAPI(lifespan=lifespan if with_lifespan else None, title="Healthcare Intelligence Network API", version="0.4.0",
+    app = FastAPI(lifespan=lifespan if with_lifespan else None, title="Healthcare Intelligence Network API", version="0.7.0",
                   description="MVP: consented recording, transcription and source-linked reports. Synthetic data only.")
-    for r in (auth.router, users.router, sessions.router, audio.router, transcripts.router, extraction.router, reports.router, search.router, glossary.router, audit_log.router):
+    for r in (auth.router, users.router, sessions.router, audio.router, transcripts.router, extraction.router, reports.router, patients.router, monitoring.router, alerts.router, search.router, glossary.router, audit_log.router):
         app.include_router(r)
 
     @app.get("/api/health")

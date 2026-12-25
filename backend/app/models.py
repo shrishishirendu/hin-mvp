@@ -1,9 +1,9 @@
 """Data model: users, recording sessions, participants, consent, audio, transcripts, glossary and audit."""
 import enum
 import uuid
-from datetime import datetime, timezone
+from datetime import date, datetime, timezone
 
-from sqlalchemy import JSON, DateTime, Enum, Float, ForeignKey, Integer, String, Text, UniqueConstraint
+from sqlalchemy import JSON, Date, DateTime, Enum, Float, ForeignKey, Integer, String, Text, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from .db import Base
@@ -61,9 +61,12 @@ class RecordingSession(Base):
     status: Mapped[SessionStatus] = mapped_column(Enum(SessionStatus, native_enum=False, length=32), default=SessionStatus.awaiting_consent)
     created_by_id: Mapped[str] = mapped_column(ForeignKey("users.id"))
     reviewer_id: Mapped[str | None] = mapped_column(ForeignKey("users.id"), nullable=True)
+    patient_id: Mapped[str | None] = mapped_column(ForeignKey("patients.id"), nullable=True, index=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, onupdate=utcnow)
 
+    patient: Mapped["Patient | None"] = relationship(foreign_keys=[patient_id])
+    patient_match: Mapped["PatientMatch | None"] = relationship(cascade="all, delete-orphan", uselist=False)
     participants: Mapped[list["Participant"]] = relationship(back_populates="session", cascade="all, delete-orphan", order_by="Participant.position")
     members: Mapped[list["SessionMember"]] = relationship(cascade="all, delete-orphan")
     audio: Mapped["AudioAsset | None"] = relationship(back_populates="session", cascade="all, delete-orphan", uselist=False)
@@ -287,3 +290,213 @@ class Report(Base):
     submitted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     approved_by_id: Mapped[str | None] = mapped_column(ForeignKey("users.id"), nullable=True)
     approved_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+
+class Patient(Base):
+    """A patient's health profile (PRF-01..04). Synthetic only in this MVP. Patients are never user accounts."""
+    __tablename__ = "patients"
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    mrn: Mapped[str] = mapped_column(String(40), unique=True, index=True)
+    given_name: Mapped[str] = mapped_column(String(100))
+    family_name: Mapped[str] = mapped_column(String(100))
+    date_of_birth: Mapped[date] = mapped_column(Date)
+    sex: Mapped[str | None] = mapped_column(String(20), nullable=True)
+    created_by_id: Mapped[str | None] = mapped_column(ForeignKey("users.id"), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+class PatientMatch(Base):
+    """How a session was linked to a patient (PRF-02). Uncertain matches wait for a person; they are never guessed.
+    status: "linked" (certain match), "created" (new patient), "selected" (picked from the list), "needs_review", "resolved"."""
+    __tablename__ = "patient_matches"
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    session_id: Mapped[str] = mapped_column(ForeignKey("recording_sessions.id", ondelete="CASCADE"), unique=True)
+    entered: Mapped[dict] = mapped_column(JSON)  # what the clinician typed: mrn, given_name, family_name, date_of_birth, sex
+    status: Mapped[str] = mapped_column(String(20))
+    method: Mapped[str] = mapped_column(String(200))  # why: "MRN, name and date of birth agree", ...
+    candidate_ids: Mapped[list] = mapped_column(JSON, default=list)
+    decision: Mapped[str | None] = mapped_column(String(20), nullable=True)  # "link" or "new" when a person resolved it
+    decided_by_id: Mapped[str | None] = mapped_column(ForeignKey("users.id"), nullable=True)
+    decided_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+class PatientFact(Base):
+    """A medicine or allergy on the patient's list (PRF-03). Its state is the after-state of its latest event."""
+    __tablename__ = "patient_facts"
+    __table_args__ = (UniqueConstraint("patient_id", "kind", "key"),)
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    patient_id: Mapped[str] = mapped_column(ForeignKey("patients.id", ondelete="CASCADE"), index=True)
+    kind: Mapped[str] = mapped_column(String(12))  # "medicine" or "allergy"
+    key: Mapped[str] = mapped_column(String(120))  # normalised name
+    name: Mapped[str] = mapped_column(String(200))
+    dose: Mapped[str | None] = mapped_column(String(80), nullable=True)
+    frequency: Mapped[str | None] = mapped_column(String(80), nullable=True)
+    reaction: Mapped[str | None] = mapped_column(String(200), nullable=True)
+    status: Mapped[str] = mapped_column(String(12), default="active")  # "active" or "stopped"
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, onupdate=utcnow)
+
+    events: Mapped[list["PatientFactEvent"]] = relationship(cascade="all, delete-orphan", order_by="PatientFactEvent.at")
+
+
+class PatientFactEvent(Base):
+    """One change to a medicine or allergy, with where it came from: an approved report line or a clinician's entry."""
+    __tablename__ = "patient_fact_events"
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    fact_id: Mapped[str] = mapped_column(ForeignKey("patient_facts.id", ondelete="CASCADE"), index=True)
+    change: Mapped[str] = mapped_column(String(12))  # added, updated, confirmed, stopped, restarted
+    state: Mapped[dict] = mapped_column(JSON)  # after-state: name, dose, frequency, reaction, status
+    before: Mapped[dict | None] = mapped_column(JSON, nullable=True)
+    provenance: Mapped[str] = mapped_column(String(20))  # "encounter" or "clinician_entered"
+    session_id: Mapped[str | None] = mapped_column(ForeignKey("recording_sessions.id", ondelete="SET NULL"), nullable=True, index=True)
+    report_id: Mapped[str | None] = mapped_column(String(36), nullable=True)
+    segment_id: Mapped[str | None] = mapped_column(String(20), nullable=True)
+    source_text: Mapped[str | None] = mapped_column(String(1000), nullable=True)
+    note: Mapped[str | None] = mapped_column(String(300), nullable=True)
+    by_id: Mapped[str | None] = mapped_column(ForeignKey("users.id"), nullable=True)
+    at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)  # when it happened (encounter time)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+class Observation(Base):
+    """A reading (PRF-04), labelled by where it came from: patient_reported, device, imported or clinician_verified.
+    A clinician can verify a reading later; its original source stays."""
+    __tablename__ = "observations"
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    patient_id: Mapped[str] = mapped_column(ForeignKey("patients.id", ondelete="CASCADE"), index=True)
+    code: Mapped[str] = mapped_column(String(20))  # bp, temp, hr, spo2, rr, weight, glucose
+    value: Mapped[float] = mapped_column(Float)
+    value2: Mapped[float | None] = mapped_column(Float, nullable=True)  # diastolic for bp
+    unit: Mapped[str] = mapped_column(String(20))
+    unit_assumed: Mapped[bool] = mapped_column(default=False)  # unit not said aloud; the standard unit is shown
+    observed_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    source: Mapped[str] = mapped_column(String(20))
+    device: Mapped[str | None] = mapped_column(String(120), nullable=True)
+    note: Mapped[str | None] = mapped_column(String(300), nullable=True)
+    session_id: Mapped[str | None] = mapped_column(ForeignKey("recording_sessions.id", ondelete="SET NULL"), nullable=True, index=True)
+    report_id: Mapped[str | None] = mapped_column(String(36), nullable=True)
+    segment_id: Mapped[str | None] = mapped_column(String(20), nullable=True)
+    source_text: Mapped[str | None] = mapped_column(String(1000), nullable=True)
+    entered_by_id: Mapped[str | None] = mapped_column(ForeignKey("users.id"), nullable=True)
+    verified_by_id: Mapped[str | None] = mapped_column(ForeignKey("users.id"), nullable=True)
+    verified_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+class MonitorRule(Base):
+    """A deviation rule (MON-03). A clinician writes it with a rationale; it flags nothing until a reviewer approves it.
+    Approved rules are never edited: they are retired and replaced, so every flag names the exact rule that raised it.
+    kind: "above" / "below" (a fixed value) or "rise" / "fall" (change from the patient's own baseline, absolute or %).
+    part: for blood pressure, "systolic" or "diastolic". A rule fires when the last `consecutive` clean readings all meet
+    it within `within_days`."""
+    __tablename__ = "monitor_rules"
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    name: Mapped[str] = mapped_column(String(120))
+    code: Mapped[str] = mapped_column(String(20))
+    part: Mapped[str | None] = mapped_column(String(12), nullable=True)
+    kind: Mapped[str] = mapped_column(String(10))
+    amount: Mapped[float] = mapped_column(Float)
+    amount_unit: Mapped[str] = mapped_column(String(10))  # "value" (the measure's unit) or "percent"
+    consecutive: Mapped[int] = mapped_column(Integer, default=1)
+    within_days: Mapped[int] = mapped_column(Integer, default=14)
+    patient_id: Mapped[str | None] = mapped_column(ForeignKey("patients.id", ondelete="CASCADE"), nullable=True, index=True)
+    rationale: Mapped[str] = mapped_column(String(500))
+    status: Mapped[str] = mapped_column(String(12), default="draft")  # draft, approved, rejected, retired
+    created_by_id: Mapped[str] = mapped_column(ForeignKey("users.id"))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    decided_by_id: Mapped[str | None] = mapped_column(ForeignKey("users.id"), nullable=True)
+    decided_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    decision_note: Mapped[str | None] = mapped_column(String(300), nullable=True)
+    retired_by_id: Mapped[str | None] = mapped_column(ForeignKey("users.id"), nullable=True)
+    retired_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    urgency: Mapped[str | None] = mapped_column(String(10), nullable=True, default="routine")  # routine, urgent (ESC-02)
+
+
+class Deviation(Base):
+    """A possible deviation raised by an approved rule (MON-03), with the readings that met it and the baseline then.
+    It clears by itself when newer readings no longer meet the rule; the record stays."""
+    __tablename__ = "deviations"
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    patient_id: Mapped[str] = mapped_column(ForeignKey("patients.id", ondelete="CASCADE"), index=True)
+    rule_id: Mapped[str] = mapped_column(ForeignKey("monitor_rules.id"), index=True)
+    code: Mapped[str] = mapped_column(String(20))
+    status: Mapped[str] = mapped_column(String(12), default="open")  # open, cleared
+    summary: Mapped[str] = mapped_column(String(400))
+    evidence_ids: Mapped[list] = mapped_column(JSON, default=list)
+    baseline: Mapped[dict | None] = mapped_column(JSON, nullable=True)
+    limits: Mapped[list] = mapped_column(JSON, default=list)  # what the flag cannot tell you (MON-04 exclusions, sources)
+    first_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    last_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    cleared_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+
+class AlertPathway(Base):
+    """Who receives alerts of one urgency, and who gets them if nobody acknowledges in time (ESC-02).
+    An admin or privacy officer writes it; it routes nothing until a clinical reviewer approves it. Approved pathways are
+    never edited, only retired, so every alert names the exact pathway that routed it."""
+    __tablename__ = "alert_pathways"
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    name: Mapped[str] = mapped_column(String(120))
+    urgency: Mapped[str] = mapped_column(String(10))  # routine, urgent
+    first: Mapped[str] = mapped_column(String(20))  # "treating_clinician" or "user"
+    first_user_id: Mapped[str | None] = mapped_column(ForeignKey("users.id"), nullable=True)
+    ack_minutes: Mapped[int] = mapped_column(Integer)
+    escalate_to_id: Mapped[str] = mapped_column(ForeignKey("users.id"))
+    rationale: Mapped[str] = mapped_column(String(500))
+    status: Mapped[str] = mapped_column(String(12), default="draft")  # draft, approved, rejected, retired
+    created_by_id: Mapped[str] = mapped_column(ForeignKey("users.id"))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    decided_by_id: Mapped[str | None] = mapped_column(ForeignKey("users.id"), nullable=True)
+    decided_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    decision_note: Mapped[str | None] = mapped_column(String(300), nullable=True)
+    retired_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+
+class Alert(Base):
+    """An alert sent to a person (ESC-01..03). It copies what changed, when, the evidence and its limits at the moment
+    it was raised, so what the recipient saw can be audited later even if readings change. It closes only when a person
+    records an outcome; a flag clearing by itself is noted but does not close it."""
+    __tablename__ = "alerts"
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    patient_id: Mapped[str] = mapped_column(ForeignKey("patients.id", ondelete="CASCADE"), index=True)
+    deviation_id: Mapped[str | None] = mapped_column(ForeignKey("deviations.id"), nullable=True, unique=True)
+    observation_id: Mapped[str | None] = mapped_column(ForeignKey("observations.id"), nullable=True, unique=True)
+    rule_id: Mapped[str | None] = mapped_column(ForeignKey("monitor_rules.id"), nullable=True, index=True)
+    pathway_id: Mapped[str | None] = mapped_column(ForeignKey("alert_pathways.id"), nullable=True)
+    kind: Mapped[str] = mapped_column(String(12))  # "deviation" or "red_flag"
+    urgency: Mapped[str] = mapped_column(String(10))
+    title: Mapped[str] = mapped_column(String(200))
+    what_changed: Mapped[str] = mapped_column(String(400))
+    evidence: Mapped[list] = mapped_column(JSON, default=list)
+    baseline: Mapped[dict | None] = mapped_column(JSON, nullable=True)
+    limits: Mapped[list] = mapped_column(JSON, default=list)
+    first_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    last_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    emergency_guidance: Mapped[bool] = mapped_column(default=False)
+    status: Mapped[str] = mapped_column(String(14), default="open")  # open, acknowledged, closed
+    level: Mapped[int] = mapped_column(Integer, default=1)  # 1 first recipient, 2 escalated
+    assigned_to_id: Mapped[str | None] = mapped_column(ForeignKey("users.id"), nullable=True, index=True)
+    routing_note: Mapped[str] = mapped_column(String(300))
+    ack_due_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    escalated_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    acknowledged_by_id: Mapped[str | None] = mapped_column(ForeignKey("users.id"), nullable=True)
+    acknowledged_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    outcome: Mapped[str | None] = mapped_column(String(30), nullable=True)
+    outcome_note: Mapped[str | None] = mapped_column(String(500), nullable=True)
+    closed_by_id: Mapped[str | None] = mapped_column(ForeignKey("users.id"), nullable=True)
+    closed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    flag_cleared_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+class AlertEvent(Base):
+    """Everything that happened to an alert, in order (ESC-03): raised, routed, escalated, acknowledged, closed."""
+    __tablename__ = "alert_events"
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    alert_id: Mapped[str] = mapped_column(ForeignKey("alerts.id", ondelete="CASCADE"), index=True)
+    kind: Mapped[str] = mapped_column(String(20))
+    by_id: Mapped[str | None] = mapped_column(ForeignKey("users.id"), nullable=True)
+    to_id: Mapped[str | None] = mapped_column(ForeignKey("users.id"), nullable=True)
+    note: Mapped[str | None] = mapped_column(String(500), nullable=True)
+    at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)

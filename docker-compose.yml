@@ -20,13 +20,15 @@ services:
       HIN_AUDIO_KEY: ${HIN_AUDIO_KEY:?set HIN_AUDIO_KEY in .env (see .env.example)}
       HIN_AUDIO_DIR: /data/audio
       HIN_SEED_DEMO_USERS: "1"
+      # Optional: with a key, extraction and report writing use Claude; without one, the built-in rules.
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
     volumes: [audio:/data/audio]
     depends_on:
       db: { condition: service_healthy }
 
   frontend:
     build: ./frontend
-    ports: ["8080:80"]
+    ports: ["${HIN_PORT:-8080}:80"]
     depends_on: [backend]
 
 volumes:

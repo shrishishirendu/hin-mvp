@@ -34,13 +34,14 @@ export default function Sessions() {
       {items && items.length === 0 && <p className="muted">No sessions yet.</p>}
       {items && items.length > 0 && (
         <table className="list">
-          <thead><tr><th>Date</th><th>Department</th><th>Type</th><th>Encounter</th><th>Consent</th><th>Status</th></tr></thead>
+          <thead><tr><th>Date</th><th>Department</th><th>Type</th><th>Patient</th><th>Encounter</th><th>Consent</th><th>Status</th></tr></thead>
           <tbody>
             {items.map((s) => (
               <tr key={s.id} onClick={() => nav(`/sessions/${s.id}`)} tabIndex={0} onKeyDown={(e) => e.key === "Enter" && nav(`/sessions/${s.id}`)}>
                 <td>{new Date(s.created_at).toLocaleString()}</td>
                 <td>{s.department}</td>
                 <td>{s.interaction_type}</td>
+                <td>{s.patient_name ?? (s.patient_match === "needs_review" ? <span className="flag rev">Match to review</span> : <span className="muted">–</span>)}</td>
                 <td>{s.encounter_reference}</td>
                 <td>{s.consent_summary}</td>
                 <td><span className={`status s-${s.status}`}>{STATUS_LABELS[s.status]}</span></td>

@@ -1,4 +1,4 @@
-from datetime import datetime
+from datetime import date, datetime
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
@@ -53,6 +53,39 @@ class ParticipantIn(BaseModel):
         return v
 
 
+class PatientIn(BaseModel):
+    """Synthetic patient identifiers (PRF-02). MRN is optional; a new patient without one gets a SYN- number."""
+    mrn: str | None = Field(default=None, max_length=40)
+    given_name: str = Field(min_length=1, max_length=100)
+    family_name: str = Field(min_length=1, max_length=100)
+    date_of_birth: date
+    sex: str | None = Field(default=None, max_length=20)
+
+    @field_validator("date_of_birth")
+    @classmethod
+    def plausible(cls, v: date) -> date:
+        if v > date.today() or v.year < 1900:
+            raise ValueError("date of birth is not plausible")
+        return v
+
+
+class PatientBrief(Orm):
+    id: str
+    mrn: str
+    given_name: str
+    family_name: str
+    date_of_birth: date
+    sex: str | None
+
+
+class PatientMatchOut(Orm):
+    status: str
+    method: str
+    candidate_ids: list[str]
+    decision: str | None
+    decided_at: datetime | None
+
+
 class SessionCreate(BaseModel):
     department: str
     interaction_type: str
@@ -60,6 +93,8 @@ class SessionCreate(BaseModel):
     participants: list[ParticipantIn] = Field(min_length=2)
     member_emails: list[str] = []
     reviewer_email: str | None = None
+    patient: PatientIn | None = None
+    patient_id: str | None = None
 
     @field_validator("department")
     @classmethod
@@ -109,6 +144,8 @@ class SessionOut(Orm):
     updated_at: datetime
     participants: list[ParticipantOut]
     audio: AudioOut | None
+    patient: PatientBrief | None = None
+    patient_match: PatientMatchOut | None = None
 
 
 class SessionListItem(BaseModel):
@@ -121,6 +158,8 @@ class SessionListItem(BaseModel):
     participant_count: int
     consent_summary: str
     has_audio: bool
+    patient_name: str | None = None
+    patient_match: str | None = None
 
 
 class ConsentIn(BaseModel):

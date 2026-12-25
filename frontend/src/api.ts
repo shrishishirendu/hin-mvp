@@ -14,10 +14,12 @@ export type Audio = {
 export type Session = {
   id: string; department: string; interaction_type: string; encounter_reference: string; status: SessionStatus;
   created_at: string; participants: Participant[]; audio: Audio | null; reviewer_id: string | null;
+  patient: PatientBrief | null; patient_match: null | { status: MatchStatus; method: string; candidate_ids: string[]; decision: string | null; decided_at: string | null };
 };
 export type SessionListItem = {
   id: string; created_at: string; department: string; interaction_type: string; encounter_reference: string;
   status: SessionStatus; participant_count: number; consent_summary: string; has_audio: boolean;
+  patient_name: string | null; patient_match: MatchStatus | null;
 };
 export type AudioStatus = { audio_id: string; received: number[]; chunk_bytes: number; completed: boolean };
 export type Vocab = { departments: string[]; interaction_types: string[]; participant_roles: string[]; consent_methods: string[] };
@@ -162,3 +164,79 @@ export async function download(path: string, fallbackName: string) {
   document.body.appendChild(a); a.click(); a.remove();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
+
+export type MatchStatus = "linked" | "created" | "selected" | "needs_review" | "resolved";
+export type PatientBrief = { id: string; mrn: string; given_name: string; family_name: string; date_of_birth: string; sex: string | null };
+export type PatientListItem = PatientBrief & { encounters: number; last_encounter: string | null };
+export type PatientIdentifiers = { mrn: string; given_name: string; family_name: string; date_of_birth: string; sex: string };
+export type MatchReview = {
+  session_id: string; created_at: string; department: string; interaction_type: string; encounter_reference: string;
+  patient: PatientBrief | null; status: MatchStatus | null; method?: string; entered?: Record<string, string>;
+  candidates?: (PatientBrief & { differs: string[] })[]; decision?: string | null; decided_by?: string | null; decided_at?: string | null;
+};
+export type SourceRef = { session_id: string; segment_id: string | null; quote: string | null; visible: boolean } | null;
+export type FactEvent = { id: string; change: string; state: Record<string, string | null>; before: Record<string, string | null> | null;
+  provenance: "encounter" | "clinician_entered"; at: string; by: string | null; note: string | null; source: SourceRef };
+export type Fact = { id: string; kind: "medicine" | "allergy"; name: string; dose: string | null; frequency: string | null;
+  reaction: string | null; status: "active" | "stopped"; updated_at: string; history: FactEvent[] };
+export type Reading = { id: string; code: string; label: string; value: string; unit: string; unit_assumed: boolean; observed_at: string;
+  source: "patient_reported" | "device" | "imported" | "clinician_verified"; source_label: string; device: string | null; note: string | null;
+  entered_by: string | null; verified_by: string | null; verified_at: string | null; origin: SourceRef };
+export type Encounter = { session_id: string; at: string; department: string; interaction_type: string; status: SessionStatus;
+  report_status: string | null; visible: boolean; encounter_reference: string | null };
+export type PatientProfile = { patient: PatientBrief; encounters: Encounter[]; medicines: Fact[]; allergies: Fact[]; readings: Reading[];
+  codes: Record<string, { label: string; unit: string; pair: boolean }>; sources: Record<string, string> };
+export type TimelineEntry = { kind: "encounter" | "report" | "medicine" | "allergy" | "reading"; at: string; title: string;
+  source: SourceRef; source_label?: string; by?: string | null; note?: string | null; provenance?: string; change?: string;
+  device?: string | null; unit_assumed?: boolean; status?: string; report_status?: string | null; session_id?: string };
+
+export const patientName = (p: PatientBrief) => `${p.given_name} ${p.family_name}`;
+export const dob = (iso: string) => new Date(iso + "T00:00:00").toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" });
+export const sourceHref = (s: SourceRef) => s && `/sessions/${s.session_id}${s.segment_id ? `?seg=${s.segment_id}` : ""}`;
+
+export type Point = { id: string; at: string; value: number; value2: number | null; source: string; source_label: string; issues: string[] };
+export type PartMap = Record<string, number>;
+export type Measure = {
+  code: string; label: string; unit: string; parts: string[]; points: Point[];
+  baseline: null | (PartMap & { n: number; low: PartMap; high: PartMap; start: string; end: string });
+  baseline_note: string | null; recent: null | (PartMap & { n: number }); change?: PartMap; change_pct?: PartMap;
+  trend_per_week: PartMap | null; quality: { excluded: number; gap: string | null };
+};
+export type Deviation = { id: string; code: string; status: "open" | "cleared"; summary: string; evidence_ids: string[];
+  baseline: Record<string, unknown> | null; limits: string[]; first_at: string; last_at: string; created_at: string; cleared_at: string | null;
+  rule: { id: string; name: string; description: string; status: string } | null };
+export type AlertMini = { id: string; status: AlertStatus; urgency: Urgency; assigned_to: string | null; level: number; outcome: string | null;
+  title: string; kind: "deviation" | "red_flag"; created_at: string; what_changed: string };
+export type MonitoringState = { patient_id: string; measures: Measure[]; deviations: (Deviation & { alert: AlertMini | null })[];
+  red_flag_alerts: AlertMini[]; windows: { recent_days: number; baseline_days: number[] } };
+export type MonitorRule = { id: string; name: string; code: string; part: string | null; kind: "above" | "below" | "rise" | "fall";
+  amount: number; amount_unit: "value" | "percent"; consecutive: number; within_days: number; patient_id: string | null; rationale: string;
+  status: "draft" | "approved" | "rejected" | "retired"; description: string; created_by: string; created_at: string;
+  decided_by: string | null; decided_at: string | null; decision_note: string | null; retired_at: string | null; urgency: Urgency };
+export type ImportRow = { row: number; ok: boolean; error?: string; duplicate?: boolean; measure: string; value_text: string; taken_at: string;
+  code?: string; unit_assumed?: boolean };
+export type ImportResult = { dry_run: boolean; accepted: number; rejected: number; rows: ImportRow[]; new_flags: number;
+  red_flags: number; red_flag_rows: number[]; emergency: Guidance | null };
+
+export type Urgency = "routine" | "urgent";
+export type AlertStatus = "open" | "acknowledged" | "closed";
+export type Guidance = { version: string; headline: string; call_now: string[]; advice: string; not_ai: string };
+export type AlertBrief = { id: string; kind: "deviation" | "red_flag"; urgency: Urgency; title: string; what_changed: string; status: AlertStatus;
+  level: number; assigned_to: string | null; assigned_to_id: string | null; ack_due_at: string | null; overdue: boolean; created_at: string;
+  first_at: string; last_at: string; flag_cleared: boolean; emergency_guidance: boolean; outcome: string | null;
+  patient: { id: string; name: string; mrn: string } | null };
+export type AlertDetail = AlertBrief & {
+  evidence: { id: string; at: string; value: string; unit: string; source: string; device: string | null }[];
+  baseline: Record<string, number> | null; limits: string[]; routing_note: string; escalated_at: string | null;
+  acknowledged_by: string | null; acknowledged_at: string | null; outcome_label: string | null; outcome_note: string | null;
+  closed_by: string | null; closed_at: string | null; flag_cleared_at: string | null; flag_status: string | null;
+  rule: { id: string; name: string; description: string; rationale: string } | null;
+  pathway: { id: string; name: string; ack_minutes: number; escalate_to: string } | null;
+  guidance: Guidance | null; outcomes: Record<string, string>;
+  events: { kind: string; at: string; by: string | null; to: string | null; note: string | null }[]; can_act: boolean };
+export type Pathway = { id: string; name: string; urgency: Urgency; first: "treating_clinician" | "user"; first_user: string | null;
+  ack_minutes: number; escalate_to: string; rationale: string; status: "draft" | "approved" | "rejected" | "retired"; created_by: string;
+  created_at: string; decided_by: string | null; decided_at: string | null; decision_note: string | null; retired_at: string | null };
+export type AlertStats = { by_rule: { rule_id: string | null; name: string; alerts: number; closed: number; escalated: number;
+  outcomes: Record<string, number>; median_ack_minutes: number | null; false_alarm_rate: number | null }[]; outcomes: Record<string, string> };
+export const minutes = (m: number) => (m >= 1440 && m % 1440 === 0 ? `${m / 1440} day${m === 1440 ? "" : "s"}` : m >= 60 && m % 60 === 0 ? `${m / 60} h` : `${m} min`);

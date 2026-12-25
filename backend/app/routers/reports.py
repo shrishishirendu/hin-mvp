@@ -8,6 +8,8 @@ from sqlalchemy.orm import Session
 
 from .. import audit
 from ..access import get_session_for
+from ..monitoring import rules as monitor
+from ..profile import sync
 from ..db import get_db
 from ..extract import pipeline as extraction
 from ..models import Report, ReportStatus, RecordingSession, Role, SessionStatus, Transcript, User, utcnow
@@ -165,8 +167,12 @@ def approve(session_id: str, request: Request, db: Session = Depends(get_db), us
         previous.status = ReportStatus.superseded
     r.status, r.approved_by_id, r.approved_at = ReportStatus.approved, user.id, utcnow()
     s.status = SessionStatus.approved
+    db.flush()
+    profile = sync.from_report(db, s, r, user.id)  # PRF-03/04: only approved content reaches the patient's profile
+    if s.patient_id:
+        profile["flags"] = len(monitor.evaluate(db, s.patient_id))
     audit.record(db, request, user, "approve", "report", r.id,
-                 {"session_id": s.id, "revision": r.revision, "supersedes": previous.revision if previous else None})
+                 {"session_id": s.id, "revision": r.revision, "supersedes": previous.revision if previous else None, "profile": profile})
     db.commit()
     return _out(db, s, r)
 
